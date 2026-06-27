@@ -52,7 +52,7 @@ export default function Dump() {
       <div className="text-center mb-12">
         <div className="mb-2">
           <span className="text-6xl md:text-8xl font-black tracking-tighter text-primary">
-            NUDGE
+            Nudge
           </span>
           <span className="text-6xl md:text-8xl font-black tracking-tighter text-foreground">
             .
