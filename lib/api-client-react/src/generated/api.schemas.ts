@@ -52,6 +52,7 @@ export type JobStatus = typeof JobStatus[keyof typeof JobStatus];
 
 export const JobStatus = {
   new: 'new',
+  outreach: 'outreach',
   in_progress: 'in_progress',
   applied: 'applied',
   following_up: 'following_up',
@@ -178,6 +179,7 @@ export type JobUpdateStatus = typeof JobUpdateStatus[keyof typeof JobUpdateStatu
 
 export const JobUpdateStatus = {
   new: 'new',
+  outreach: 'outreach',
   in_progress: 'in_progress',
   applied: 'applied',
   following_up: 'following_up',
@@ -222,6 +224,7 @@ export interface PassJobInput {
 
 export interface BoardStats {
   new: number;
+  outreach: number;
   in_progress: number;
   applied: number;
   following_up: number;
@@ -230,6 +233,43 @@ export interface BoardStats {
   total: number;
   applicationsThisMonth: number;
   outreachThisMonth: number;
+}
+
+export type QuickCreateInputActionType = typeof QuickCreateInputActionType[keyof typeof QuickCreateInputActionType];
+
+
+export const QuickCreateInputActionType = {
+  apply: 'apply',
+  connect: 'connect',
+  refer: 'refer',
+} as const;
+
+export type QuickCreateInputStatus = typeof QuickCreateInputStatus[keyof typeof QuickCreateInputStatus];
+
+
+export const QuickCreateInputStatus = {
+  new: 'new',
+  outreach: 'outreach',
+  in_progress: 'in_progress',
+  applied: 'applied',
+  following_up: 'following_up',
+  done: 'done',
+  passed: 'passed',
+} as const;
+
+export interface QuickCreateInput {
+  company: string;
+  role: string;
+  actionType?: QuickCreateInputActionType;
+  status?: QuickCreateInputStatus;
+  /** @nullable */
+  contactPerson?: string | null;
+  /** @nullable */
+  sentBy?: string | null;
+  /** @nullable */
+  coldOutreach?: string | null;
+  /** @nullable */
+  referralAsk?: string | null;
 }
 
 export interface SessionPatchInput {

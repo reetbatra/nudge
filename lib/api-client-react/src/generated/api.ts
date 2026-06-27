@@ -30,6 +30,7 @@ import type {
   ParseInput,
   ParsedJob,
   PassJobInput,
+  QuickCreateInput,
   Session,
   SessionPatchInput,
   SubscriptionInput,
@@ -791,6 +792,76 @@ export const useGenerateKit = <TError = ErrorType<ApiError>,
         TContext
       > => {
       return useMutation(getGenerateKitMutationOptions(options));
+    }
+
+export const getQuickCreateJobUrl = () => {
+
+
+
+
+  return `/api/jobs/quick-create`
+}
+
+/**
+ * @summary Quick-create a minimal job card from the board
+ */
+export const quickCreateJob = async (quickCreateInput: QuickCreateInput, options?: RequestInit): Promise<Job> => {
+
+  return customFetch<Job>(getQuickCreateJobUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(quickCreateInput)
+  }
+);}
+
+
+
+
+export const getQuickCreateJobMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof quickCreateJob>>, TError,{data: BodyType<QuickCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof quickCreateJob>>, TError,{data: BodyType<QuickCreateInput>}, TContext> => {
+
+const mutationKey = ['quickCreateJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof quickCreateJob>>, {data: BodyType<QuickCreateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  quickCreateJob(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type QuickCreateJobMutationResult = NonNullable<Awaited<ReturnType<typeof quickCreateJob>>>
+    export type QuickCreateJobMutationBody = BodyType<QuickCreateInput>
+    export type QuickCreateJobMutationError = ErrorType<ApiError>
+
+    /**
+ * @summary Quick-create a minimal job card from the board
+ */
+export const useQuickCreateJob = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof quickCreateJob>>, TError,{data: BodyType<QuickCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof quickCreateJob>>,
+        TError,
+        {data: BodyType<QuickCreateInput>},
+        TContext
+      > => {
+      return useMutation(getQuickCreateJobMutationOptions(options));
     }
 
 export const getGetBoardStatsUrl = () => {

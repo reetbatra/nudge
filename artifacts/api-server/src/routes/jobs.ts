@@ -349,6 +349,54 @@ router.post("/jobs/parse", async (req: Request, res: Response) => {
   }
 });
 
+router.post("/jobs/quick-create", async (req: Request, res: Response) => {
+  try {
+    const session = await getOrCreateSession(req, res);
+    const { company, role, actionType, status, contactPerson, sentBy, coldOutreach, referralAsk } = req.body as {
+      company: string;
+      role: string;
+      actionType?: string;
+      status?: string;
+      contactPerson?: string | null;
+      sentBy?: string | null;
+      coldOutreach?: string | null;
+      referralAsk?: string | null;
+    };
+
+    if (!company?.trim() || !role?.trim()) {
+      res.status(400).json({ error: "Company and role are required" });
+      return;
+    }
+
+    const followUpDate = new Date();
+    followUpDate.setDate(followUpDate.getDate() + 3);
+
+    const [job] = await db
+      .insert(jobsTable)
+      .values({
+        id: randomUUID(),
+        sessionId: session.id,
+        company: company.trim(),
+        role: role.trim(),
+        actionType: actionType?.trim() || "apply",
+        status: status?.trim() || "new",
+        contactPerson: contactPerson?.trim() || null,
+        sentBy: sentBy?.trim() || null,
+        coldOutreach: coldOutreach?.trim() || "",
+        referralAsk: referralAsk?.trim() || null,
+        resumeTodo: "",
+        followUpDate,
+        isDemo: false,
+        isPublic: false,
+      })
+      .returning();
+
+    res.json(jobRow(job));
+  } catch {
+    res.status(500).json({ error: "Failed to create job" });
+  }
+});
+
 router.get("/jobs/stats", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
@@ -375,6 +423,7 @@ router.get("/jobs/stats", async (req: Request, res: Response) => {
 
     const stats: Record<string, number> = {
       new: 0,
+      outreach: 0,
       in_progress: 0,
       applied: 0,
       following_up: 0,

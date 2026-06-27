@@ -222,6 +222,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
+  /jobs/quick-create:
+    post:
+      operationId: quickCreateJob
+      tags: [jobs]
+      summary: Quick-create a minimal job card from the board
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuickCreateInput"
+      responses:
+        "200":
+          description: Created job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
   /jobs/stats:
     get:
       operationId: getBoardStats
@@ -385,7 +410,7 @@ components:
           format: date-time
         status:
           type: string
-          enum: [new, in_progress, applied, following_up, done, passed]
+          enum: [new, outreach, in_progress, applied, following_up, done, passed]
         referralStatus:
           type: ["string", "null"]
           enum: [requested, submitted, no_response, null]
@@ -476,7 +501,7 @@ components:
       properties:
         status:
           type: string
-          enum: [new, in_progress, applied, following_up, done, passed]
+          enum: [new, outreach, in_progress, applied, following_up, done, passed]
         company:
           type: ["string", "null"]
         role:
@@ -502,9 +527,11 @@ components:
 
     BoardStats:
       type: object
-      required: [new, in_progress, applied, following_up, done, total, applicationsThisMonth, outreachThisMonth]
+      required: [new, outreach, in_progress, applied, following_up, done, total, applicationsThisMonth, outreachThisMonth]
       properties:
         new:
+          type: integer
+        outreach:
           type: integer
         in_progress:
           type: integer
@@ -522,6 +549,31 @@ components:
           type: integer
         outreachThisMonth:
           type: integer
+
+    QuickCreateInput:
+      type: object
+      required: [company, role]
+      properties:
+        company:
+          type: string
+        role:
+          type: string
+        actionType:
+          type: string
+          enum: [apply, connect, refer]
+          default: apply
+        status:
+          type: string
+          enum: [new, outreach, in_progress, applied, following_up, done, passed]
+          default: new
+        contactPerson:
+          type: ["string", "null"]
+        sentBy:
+          type: ["string", "null"]
+        coldOutreach:
+          type: ["string", "null"]
+        referralAsk:
+          type: ["string", "null"]
 
     SessionPatchInput:
       type: object

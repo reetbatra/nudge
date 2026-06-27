@@ -8,6 +8,7 @@
 
 export interface BoardStats {
   new: number;
+  outreach: number;
   in_progress: number;
   applied: number;
   following_up: number;

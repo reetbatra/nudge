@@ -11,6 +11,7 @@ export type JobUpdateStatus = typeof JobUpdateStatus[keyof typeof JobUpdateStatu
 
 export const JobUpdateStatus = {
   new: 'new',
+  outreach: 'outreach',
   in_progress: 'in_progress',
   applied: 'applied',
   following_up: 'following_up',

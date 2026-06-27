@@ -4,6 +4,7 @@ import {
   useListJobs,
   useGetBoardStats,
   useUpdateJob,
+  useQuickCreateJob,
   getListJobsQueryKey,
   getGetBoardStatsQueryKey,
   JobStatus,
@@ -13,6 +14,8 @@ import {
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -30,10 +33,13 @@ import {
   CircleDot,
   CheckCircle2,
   XCircle,
+  Plus,
+  X,
 } from "lucide-react";
 
 const COLUMNS: { id: JobStatus; label: string }[] = [
   { id: "new", label: "New" },
+  { id: "outreach", label: "Outreach" },
   { id: "in_progress", label: "In Progress" },
   { id: "applied", label: "Applied" },
   { id: "following_up", label: "Following Up" },
@@ -63,6 +69,12 @@ export default function Board() {
   const { data: jobs = [] } = useListJobs();
   const { data: stats } = useGetBoardStats();
   const updateJob = useUpdateJob();
+  const quickCreate = useQuickCreateJob();
+
+  const [showCreate, setShowCreate] = useState(false);
+  const [createStatus, setCreateStatus] = useState<JobStatus>("new");
+  const [createCompany, setCreateCompany] = useState("");
+  const [createRole, setCreateRole] = useState("");
 
   const handleStatusChange = (jobId: string, newStatus: JobStatus) => {
     queryClient.setQueryData(
@@ -101,6 +113,38 @@ export default function Board() {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
           toast({ title: `Referral: ${REFERRAL_LABELS[next]}` });
+        },
+      }
+    );
+  };
+
+  const openCreate = (status: JobStatus) => {
+    setCreateStatus(status);
+    setCreateCompany("");
+    setCreateRole("");
+    setShowCreate(true);
+  };
+
+  const handleCreate = () => {
+    if (!createCompany.trim() || !createRole.trim()) return;
+    quickCreate.mutate(
+      {
+        data: {
+          company: createCompany.trim(),
+          role: createRole.trim(),
+          status: createStatus,
+        },
+      },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+          queryClient.invalidateQueries({
+            queryKey: getGetBoardStatsQueryKey(),
+          });
+          toast({ title: "Card created" });
+          setShowCreate(false);
+          setCreateCompany("");
+          setCreateRole("");
         },
       }
     );
@@ -156,10 +200,19 @@ export default function Board() {
             className="flex-shrink-0 w-80 flex flex-col bg-muted/30 rounded-xl p-4 border border-border/50"
           >
             <div className="flex items-center justify-between mb-4 px-1">
-              <h3 className="font-semibold text-foreground">{col.label}</h3>
-              <Badge variant="secondary" className="bg-background">
-                {jobsByStatus[col.id].length}
-              </Badge>
+              <div className="flex items-center gap-2">
+                <h3 className="font-semibold text-foreground">{col.label}</h3>
+                <Badge variant="secondary" className="bg-background">
+                  {jobsByStatus[col.id].length}
+                </Badge>
+              </div>
+              <button
+                onClick={() => openCreate(col.id)}
+                className="p-1 rounded-md hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
+                title="Add card"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
             </div>
 
             <div className="flex flex-col gap-4 overflow-y-auto flex-1 pr-2">
@@ -247,6 +300,60 @@ export default function Board() {
           </div>
         ))}
       </div>
+
+      {/* Quick-create dialog */}
+      {showCreate && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-background rounded-xl shadow-2xl max-w-md w-full p-6 border border-border">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-serif font-bold text-foreground">
+                Add card to {COLUMNS.find((c) => c.id === createStatus)?.label}
+              </h3>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowCreate(false)}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <label className="text-sm font-medium text-foreground mb-1.5 block">
+                  Company
+                </label>
+                <Input
+                  value={createCompany}
+                  onChange={(e) => setCreateCompany(e.target.value)}
+                  placeholder="e.g. Stripe"
+                  autoFocus
+                />
+              </div>
+              <div>
+                <label className="text-sm font-medium text-foreground mb-1.5 block">
+                  Role
+                </label>
+                <Input
+                  value={createRole}
+                  onChange={(e) => setCreateRole(e.target.value)}
+                  placeholder="e.g. Senior Product Designer"
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-3 mt-6">
+              <Button variant="outline" onClick={() => setShowCreate(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handleCreate}
+                disabled={!createCompany.trim() || !createRole.trim() || quickCreate.isPending}
+              >
+                {quickCreate.isPending ? "Creating..." : "Create"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

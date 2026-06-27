@@ -66,7 +66,7 @@ export const ListJobsResponseItem = zod.object({
   "followUpDate": zod.coerce.date(),
   "followUpEmail": zod.string().nullish(),
   "emailSentAt": zod.coerce.date().nullish(),
-  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
+  "status": zod.enum(['new', 'outreach', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
   "referralStatus": zod.union([zod.literal('requested'),zod.literal('submitted'),zod.literal('no_response'),zod.literal(null)]).nullish(),
   "isArchived": zod.boolean().optional(),
   "archiveReason": zod.string().nullish(),
@@ -97,7 +97,7 @@ export const GetTodaysNudgeResponse = zod.object({
   "followUpDate": zod.coerce.date(),
   "followUpEmail": zod.string().nullish(),
   "emailSentAt": zod.coerce.date().nullish(),
-  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
+  "status": zod.enum(['new', 'outreach', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
   "referralStatus": zod.union([zod.literal('requested'),zod.literal('submitted'),zod.literal('no_response'),zod.literal(null)]).nullish(),
   "isArchived": zod.boolean().optional(),
   "archiveReason": zod.string().nullish(),
@@ -136,7 +136,7 @@ export const PassJobResponse = zod.object({
   "followUpDate": zod.coerce.date(),
   "followUpEmail": zod.string().nullish(),
   "emailSentAt": zod.coerce.date().nullish(),
-  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
+  "status": zod.enum(['new', 'outreach', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
   "referralStatus": zod.union([zod.literal('requested'),zod.literal('submitted'),zod.literal('no_response'),zod.literal(null)]).nullish(),
   "isArchived": zod.boolean().optional(),
   "archiveReason": zod.string().nullish(),
@@ -229,7 +229,51 @@ export const GenerateKitResponse = zod.object({
   "followUpDate": zod.coerce.date(),
   "followUpEmail": zod.string().nullish(),
   "emailSentAt": zod.coerce.date().nullish(),
-  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
+  "status": zod.enum(['new', 'outreach', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
+  "referralStatus": zod.union([zod.literal('requested'),zod.literal('submitted'),zod.literal('no_response'),zod.literal(null)]).nullish(),
+  "isArchived": zod.boolean().optional(),
+  "archiveReason": zod.string().nullish(),
+  "archiveNote": zod.string().nullish(),
+  "isDemo": zod.boolean().optional(),
+  "isPublic": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Quick-create a minimal job card from the board
+ */
+export const quickCreateJobBodyActionTypeDefault = `apply`;
+export const quickCreateJobBodyStatusDefault = `new`;
+
+export const QuickCreateJobBody = zod.object({
+  "company": zod.string(),
+  "role": zod.string(),
+  "actionType": zod.enum(['apply', 'connect', 'refer']).default(quickCreateJobBodyActionTypeDefault),
+  "status": zod.enum(['new', 'outreach', 'in_progress', 'applied', 'following_up', 'done', 'passed']).default(quickCreateJobBodyStatusDefault),
+  "contactPerson": zod.string().nullish(),
+  "sentBy": zod.string().nullish(),
+  "coldOutreach": zod.string().nullish(),
+  "referralAsk": zod.string().nullish()
+})
+
+export const QuickCreateJobResponse = zod.object({
+  "id": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "rawInput": zod.string().nullish(),
+  "sourcePlatform": zod.union([zod.literal('linkedin'),zod.literal('twitter'),zod.literal('job_site'),zod.literal('text'),zod.literal(null)]).nullish(),
+  "sentBy": zod.string().nullish(),
+  "senderContext": zod.string().nullish(),
+  "company": zod.string(),
+  "role": zod.string(),
+  "actionType": zod.enum(['apply', 'connect', 'refer']),
+  "contactPerson": zod.string().nullish(),
+  "coldOutreach": zod.string(),
+  "referralAsk": zod.string().nullish(),
+  "resumeTodo": zod.string(),
+  "followUpDate": zod.coerce.date(),
+  "followUpEmail": zod.string().nullish(),
+  "emailSentAt": zod.coerce.date().nullish(),
+  "status": zod.enum(['new', 'outreach', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
   "referralStatus": zod.union([zod.literal('requested'),zod.literal('submitted'),zod.literal('no_response'),zod.literal(null)]).nullish(),
   "isArchived": zod.boolean().optional(),
   "archiveReason": zod.string().nullish(),
@@ -244,6 +288,7 @@ export const GenerateKitResponse = zod.object({
  */
 export const GetBoardStatsResponse = zod.object({
   "new": zod.number(),
+  "outreach": zod.number(),
   "in_progress": zod.number(),
   "applied": zod.number(),
   "following_up": zod.number(),
@@ -279,7 +324,7 @@ export const GetJobResponse = zod.object({
   "followUpDate": zod.coerce.date(),
   "followUpEmail": zod.string().nullish(),
   "emailSentAt": zod.coerce.date().nullish(),
-  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
+  "status": zod.enum(['new', 'outreach', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
   "referralStatus": zod.union([zod.literal('requested'),zod.literal('submitted'),zod.literal('no_response'),zod.literal(null)]).nullish(),
   "isArchived": zod.boolean().optional(),
   "archiveReason": zod.string().nullish(),
@@ -297,7 +342,7 @@ export const UpdateJobParams = zod.object({
 })
 
 export const UpdateJobBody = zod.object({
-  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done', 'passed']).optional(),
+  "status": zod.enum(['new', 'outreach', 'in_progress', 'applied', 'following_up', 'done', 'passed']).optional(),
   "company": zod.string().nullish(),
   "role": zod.string().nullish(),
   "resumeTodo": zod.string().nullish(),
@@ -322,7 +367,7 @@ export const UpdateJobResponse = zod.object({
   "followUpDate": zod.coerce.date(),
   "followUpEmail": zod.string().nullish(),
   "emailSentAt": zod.coerce.date().nullish(),
-  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
+  "status": zod.enum(['new', 'outreach', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
   "referralStatus": zod.union([zod.literal('requested'),zod.literal('submitted'),zod.literal('no_response'),zod.literal(null)]).nullish(),
   "isArchived": zod.boolean().optional(),
   "archiveReason": zod.string().nullish(),
