@@ -50,7 +50,15 @@ export default function Dump() {
   return (
     <div className="container mx-auto max-w-3xl px-4 py-12 md:py-24">
       <div className="text-center mb-12">
-        <h1 className="text-4xl md:text-5xl font-serif font-bold text-foreground mb-4 tracking-tight">
+        <div className="mb-2">
+          <span className="text-6xl md:text-8xl font-black tracking-tighter text-primary">
+            NUDGE
+          </span>
+          <span className="text-6xl md:text-8xl font-black tracking-tighter text-foreground">
+            .
+          </span>
+        </div>
+        <h1 className="text-2xl md:text-3xl font-serif font-medium text-foreground mb-4">
           Job opportunities, activated.
         </h1>
         <p className="text-lg text-muted-foreground max-w-xl mx-auto">
