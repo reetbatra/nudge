@@ -39,6 +39,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Session"
+    patch:
+      operationId: patchSession
+      tags: [session]
+      summary: Update session details (e.g., user email)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionPatchInput"
+      responses:
+        "200":
+          description: Updated session state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
 
   /jobs:
     get:
@@ -100,6 +117,31 @@ paths:
                 $ref: "#/components/schemas/ParsedJob"
         "422":
           description: Could not parse job info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /jobs/parse-image:
+    post:
+      operationId: parseJobImage
+      tags: [jobs]
+      summary: Parse a screenshot image into structured job metadata using AI vision
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParseImageInput"
+      responses:
+        "200":
+          description: Parsed job metadata
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ParsedJob"
+        "422":
+          description: Could not parse job info from image
           content:
             application/json:
               schema:
@@ -247,6 +289,8 @@ components:
           format: date-time
         dodoSubscriptionId:
           type: ["string", "null"]
+        userEmail:
+          type: ["string", "null"]
 
     Job:
       type: object
@@ -284,6 +328,11 @@ components:
         followUpDate:
           type: string
           format: date-time
+        followUpEmail:
+          type: ["string", "null"]
+        emailSentAt:
+          type: ["string", "null"]
+          format: date-time
         status:
           type: string
           enum: [new, in_progress, applied, following_up, done]
@@ -314,6 +363,18 @@ components:
       properties:
         content:
           type: string
+        sentBy:
+          type: ["string", "null"]
+        senderContext:
+          type: ["string", "null"]
+
+    ParseImageInput:
+      type: object
+      required: [imageBase64]
+      properties:
+        imageBase64:
+          type: string
+          description: Base64 data URL of the screenshot image
         sentBy:
           type: ["string", "null"]
         senderContext:
@@ -378,6 +439,12 @@ components:
           type: integer
         total:
           type: integer
+
+    SessionPatchInput:
+      type: object
+      properties:
+        userEmail:
+          type: string
 
     SubscriptionInput:
       type: object

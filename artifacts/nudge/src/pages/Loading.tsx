@@ -44,13 +44,116 @@ export default function Loading() {
     setStreamedText("");
     setNeedsManualPaste(false);
 
-    const { rawInput, sentBy, senderContext } = inputPayload;
+    const { rawInput, sentBy, senderContext, imageBase64, userEmail } = inputPayload;
     const baseUrl = import.meta.env.BASE_URL;
 
     let content = overrideContent ?? rawInput;
     let isMounted = true;
 
     try {
+      if (!overrideContent && imageBase64) {
+        setStage("parsing");
+
+        let parsedJob:
+          | {
+              company: string;
+              role: string;
+              actionType: string;
+              contactPerson: string | null;
+              sourcePlatform: string;
+            }
+          | undefined;
+
+        const parseRes = await fetch(`${baseUrl}api/jobs/parse-image`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ imageBase64, sentBy, senderContext }),
+        });
+
+        if (parseRes.ok) {
+          parsedJob = await parseRes.json();
+        } else {
+          const parseErr = await parseRes.json().catch(() => ({})) as { error?: string };
+          const errMsg = parseErr?.error ?? "Could not read the screenshot";
+          setStage("error");
+          setErrorMessage(errMsg + ". Try uploading a clearer image or pasting text instead.");
+          return;
+        }
+
+        if (userEmail) {
+          await fetch(`${baseUrl}api/session`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userEmail }),
+          }).catch(() => {});
+        }
+
+        if (!isMounted) return;
+        setStage("writing");
+
+        const generateRes = await fetch(`${baseUrl}api/jobs/generate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rawInput: "Screenshot upload", sentBy, senderContext, parsed: parsedJob }),
+        });
+
+        if (!generateRes.ok) {
+          const errData = (await generateRes.json().catch(() => ({ error: "Generation failed" }))) as {
+            error?: string;
+          };
+          if (generateRes.status === 402) {
+            toast({ title: "Kit limit reached", description: "Subscribe to keep generating kits." });
+            navigate("/paywall");
+            return;
+          }
+          throw new Error(errData?.error ?? "Generation failed");
+        }
+
+        const reader = generateRes.body!.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (isMounted) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() ?? "";
+
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue;
+            const data = line.slice(6);
+            if (data === "[DONE]") {
+              setStage("done");
+              queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
+              queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+            } else if (data.startsWith("{")) {
+              try {
+                const parsed = JSON.parse(data) as {
+                  chunk?: string;
+                  job?: { id: string };
+                  error?: string;
+                };
+                if (parsed.chunk) {
+                  setStreamedText((prev) => prev + parsed.chunk);
+                }
+                if (parsed.job) {
+                  setInputPayload(null);
+                  if (isMounted) navigate(`/kit/${parsed.job.id}`);
+                }
+                if (parsed.error) {
+                  throw new Error(parsed.error);
+                }
+              } catch {
+                // ignore individual chunk parse failures
+              }
+            }
+          }
+        }
+        return;
+      }
+
       if (!overrideContent && isUrl(rawInput)) {
         const fetchRes = await fetch(`${baseUrl}api/jobs/fetch-url`, {
           method: "POST",
@@ -93,6 +196,14 @@ export default function Loading() {
         setStage("error");
         setErrorMessage(errMsg + ". Please check the content and try again.");
         return;
+      }
+
+      if (userEmail) {
+        await fetch(`${baseUrl}api/session`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userEmail }),
+        }).catch(() => {});
       }
 
       if (!isMounted) return;

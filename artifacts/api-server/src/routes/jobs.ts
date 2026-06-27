@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import OpenAI from "openai";
 import { db } from "@workspace/db";
 import { jobsTable, sessionsTable } from "@workspace/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, isNull, lte } from "drizzle-orm";
 import { sql } from "drizzle-orm";
 import { getOrCreateSession } from "./session";
 
@@ -11,6 +11,16 @@ const router: IRouter = Router();
 
 const FREE_KIT_LIMIT = 3;
 const DEMO_SESSION_ID = "demo-session-nudge-001";
+
+let resendInstance: any = null;
+
+async function getResend(): Promise<any> {
+  if (!resendInstance && process.env["RESEND_API_KEY"]) {
+    const { Resend } = await import("resend");
+    resendInstance = new Resend(process.env["RESEND_API_KEY"]!);
+  }
+  return resendInstance;
+}
 
 function getAIClient(): { client: OpenAI; model: string } {
   if (process.env["ANTHROPIC_API_KEY"]) {
@@ -57,6 +67,8 @@ function jobRow(job: typeof jobsTable.$inferSelect) {
     referralAsk: job.referralAsk,
     resumeTodo: job.resumeTodo,
     followUpDate: job.followUpDate,
+    followUpEmail: job.followUpEmail,
+    emailSentAt: job.emailSentAt,
     status: job.status,
     isDemo: job.isDemo,
   };
@@ -135,6 +147,81 @@ Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks
     sourcePlatform: "text",
   };
 }
+
+router.post("/jobs/parse-image", async (req: Request, res: Response) => {
+  try {
+    const { imageBase64, sentBy, senderContext } = req.body as {
+      imageBase64: string;
+      sentBy?: string;
+      senderContext?: string;
+    };
+
+    if (!imageBase64?.trim()) {
+      res.status(400).json({ error: "imageBase64 is required" });
+      return;
+    }
+
+    const ai = getAIClient();
+
+    const parsePrompt = `You are a job opportunity parser. Look at this screenshot (WhatsApp, Twitter, LinkedIn, or laptop photo of a job) and extract structured information.
+
+Sent by: ${sentBy || "unknown"}
+Context: ${senderContext || "none provided"}
+
+Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks) containing exactly these fields:
+{
+  "company": "company name (string)",
+  "role": "job title (string)",
+  "actionType": "apply" or "connect" or "refer",
+  "contactPerson": "name if explicitly mentioned, otherwise null",
+  "sourcePlatform": "linkedin" or "twitter" or "job_site" or "text"
+}`;
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await ai.client.chat.completions.create({
+        model: ai.model,
+        max_tokens: 600,
+        messages: [
+          {
+            role: "user",
+            content: [
+              { type: "image_url", image_url: { url: imageBase64 } },
+              { type: "text", text: parsePrompt },
+            ] as any,
+          },
+        ],
+      });
+
+      const text = response.choices[0]?.message?.content ?? "";
+      try {
+        const jsonMatch = text.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) throw new Error("No JSON found");
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (!parsed.company || !parsed.role) throw new Error("Missing required fields");
+        res.json({
+          company: String(parsed.company),
+          role: String(parsed.role),
+          actionType: ["apply", "connect", "refer"].includes(parsed.actionType)
+            ? parsed.actionType
+            : "apply",
+          contactPerson: parsed.contactPerson || null,
+          sourcePlatform: ["linkedin", "twitter", "job_site", "text"].includes(
+            parsed.sourcePlatform
+          )
+            ? parsed.sourcePlatform
+            : "text",
+        });
+        return;
+      } catch {
+        if (attempt === 1) break;
+      }
+    }
+
+    res.status(422).json({ error: "Could not parse job info from the image" });
+  } catch {
+    res.status(422).json({ error: "Could not parse image" });
+  }
+});
 
 router.post("/jobs/fetch-url", async (req: Request, res: Response) => {
   try {
@@ -327,7 +414,19 @@ Write a concise resume todo list (3-4 bullet points starting with •, what to u
         : null;
 
     const followUpDate = new Date();
-    followUpDate.setDate(followUpDate.getDate() + 5);
+    followUpDate.setDate(followUpDate.getDate() + 7);
+
+    const followUpPrompt = `Write a short, warm follow-up message for ${parsed.role} at ${parsed.company}. The user applied 7 days ago and is following up. Keep it to 2-3 sentences, polite and direct. Return only the message text, no subject line or formatting.`;
+
+    const followUpResponse = await ai.client.chat.completions.create({
+      model: ai.model,
+      max_tokens: 200,
+      messages: [{ role: "user", content: followUpPrompt }],
+    });
+
+    const followUpEmail =
+      followUpResponse.choices[0]?.message?.content ??
+      `Hi, I wanted to follow up on my application for ${parsed.role} at ${parsed.company}. I submitted it a week ago and remain very interested. Please let me know if there's any additional information I can provide.`;
 
     const jobId = randomUUID();
 
@@ -353,6 +452,8 @@ Write a concise resume todo list (3-4 bullet points starting with •, what to u
         referralAsk,
         resumeTodo,
         followUpDate,
+        followUpEmail,
+        emailSentAt: null,
         status: "new",
         isDemo: false,
       })
@@ -397,7 +498,7 @@ router.get("/jobs", async (req: Request, res: Response) => {
       const cloned = await db
         .insert(jobsTable)
         .values(
-          demoJobs.map((j, i) => ({
+          demoJobs.map((j: typeof demoJobs[number], i: number) => ({
             id: randomUUID(),
             sessionId: session.id,
             rawInput: j.rawInput,

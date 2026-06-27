@@ -8,6 +8,7 @@ export const sessionsTable = pgTable("sessions", {
   isSubscribed: boolean("is_subscribed").notNull().default(false),
   trialEndAt: timestamp("trial_end_at"),
   dodoSubscriptionId: text("dodo_subscription_id"),
+  userEmail: text("user_email"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

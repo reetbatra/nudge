@@ -24,7 +24,25 @@ export const GetSessionResponse = zod.object({
   "kitCount": zod.number(),
   "isSubscribed": zod.boolean(),
   "trialEndAt": zod.coerce.date().nullish(),
-  "dodoSubscriptionId": zod.string().nullish()
+  "dodoSubscriptionId": zod.string().nullish(),
+  "userEmail": zod.string().nullish()
+})
+
+
+/**
+ * @summary Update session details (e.g., user email)
+ */
+export const PatchSessionBody = zod.object({
+  "userEmail": zod.string().optional()
+})
+
+export const PatchSessionResponse = zod.object({
+  "sessionId": zod.string(),
+  "kitCount": zod.number(),
+  "isSubscribed": zod.boolean(),
+  "trialEndAt": zod.coerce.date().nullish(),
+  "dodoSubscriptionId": zod.string().nullish(),
+  "userEmail": zod.string().nullish()
 })
 
 
@@ -46,6 +64,8 @@ export const ListJobsResponseItem = zod.object({
   "referralAsk": zod.string().nullish(),
   "resumeTodo": zod.string(),
   "followUpDate": zod.coerce.date(),
+  "followUpEmail": zod.string().nullish(),
+  "emailSentAt": zod.coerce.date().nullish(),
   "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']),
   "isDemo": zod.boolean().optional()
 })
@@ -85,6 +105,24 @@ export const ParseJobResponse = zod.object({
 
 
 /**
+ * @summary Parse a screenshot image into structured job metadata using AI vision
+ */
+export const ParseJobImageBody = zod.object({
+  "imageBase64": zod.string().describe('Base64 data URL of the screenshot image'),
+  "sentBy": zod.string().nullish(),
+  "senderContext": zod.string().nullish()
+})
+
+export const ParseJobImageResponse = zod.object({
+  "company": zod.string(),
+  "role": zod.string(),
+  "actionType": zod.enum(['apply', 'connect', 'refer']),
+  "contactPerson": zod.string().nullish(),
+  "sourcePlatform": zod.enum(['linkedin', 'twitter', 'job_site', 'text'])
+})
+
+
+/**
  * @summary Generate outreach kit (streams SSE cold outreach text, resolves to saved Job)
  */
 export const GenerateKitBody = zod.object({
@@ -115,6 +153,8 @@ export const GenerateKitResponse = zod.object({
   "referralAsk": zod.string().nullish(),
   "resumeTodo": zod.string(),
   "followUpDate": zod.coerce.date(),
+  "followUpEmail": zod.string().nullish(),
+  "emailSentAt": zod.coerce.date().nullish(),
   "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']),
   "isDemo": zod.boolean().optional()
 })
@@ -155,6 +195,8 @@ export const GetJobResponse = zod.object({
   "referralAsk": zod.string().nullish(),
   "resumeTodo": zod.string(),
   "followUpDate": zod.coerce.date(),
+  "followUpEmail": zod.string().nullish(),
+  "emailSentAt": zod.coerce.date().nullish(),
   "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']),
   "isDemo": zod.boolean().optional()
 })
@@ -189,6 +231,8 @@ export const UpdateJobResponse = zod.object({
   "referralAsk": zod.string().nullish(),
   "resumeTodo": zod.string(),
   "followUpDate": zod.coerce.date(),
+  "followUpEmail": zod.string().nullish(),
+  "emailSentAt": zod.coerce.date().nullish(),
   "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']),
   "isDemo": zod.boolean().optional()
 })
@@ -206,7 +250,8 @@ export const CreateSubscriptionResponse = zod.object({
   "kitCount": zod.number(),
   "isSubscribed": zod.boolean(),
   "trialEndAt": zod.coerce.date().nullish(),
-  "dodoSubscriptionId": zod.string().nullish()
+  "dodoSubscriptionId": zod.string().nullish(),
+  "userEmail": zod.string().nullish()
 })
 
 

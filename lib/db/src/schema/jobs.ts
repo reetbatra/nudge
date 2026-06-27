@@ -18,6 +18,8 @@ export const jobsTable = pgTable("jobs", {
   referralAsk: text("referral_ask"),
   resumeTodo: text("resume_todo").notNull().default(""),
   followUpDate: timestamp("follow_up_date").notNull().defaultNow(),
+  followUpEmail: text("follow_up_email"),
+  emailSentAt: timestamp("email_sent_at"),
   status: text("status").notNull().default("new"),
   isDemo: boolean("is_demo").notNull().default(false),
 });

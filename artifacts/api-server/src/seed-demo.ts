@@ -342,18 +342,18 @@ export async function seedDemoData() {
       .from(jobsTable)
       .where(eq(jobsTable.sessionId, DEMO_SESSION_ID));
 
-    const expectedIds = new Set(DEMO_JOBS.map((j) => j.id));
-    const existingIds = new Set(existingJobs.map((j) => j.id));
+    const expectedIds = new Set(DEMO_JOBS.map((j: typeof DEMO_JOBS[number]) => j.id));
+    const existingIds = new Set(existingJobs.map((j: typeof existingJobs[number]) => j.id));
 
-    const staleIds = existingJobs.filter((j) => !expectedIds.has(j.id)).map((j) => j.id);
+    const staleIds = existingJobs.filter((j: typeof existingJobs[number]) => !expectedIds.has(j.id)).map((j: typeof existingJobs[number]) => j.id);
     if (staleIds.length > 0) {
       const { inArray } = await import("drizzle-orm");
       await db.delete(jobsTable).where(inArray(jobsTable.id, staleIds));
       console.log(`[seed] Removed ${staleIds.length} stale demo jobs`);
-      staleIds.forEach((id) => existingIds.delete(id));
+      staleIds.forEach((id: string) => existingIds.delete(id));
     }
 
-    const hasAllExpected = DEMO_JOBS.every((j) => existingIds.has(j.id));
+    const hasAllExpected = DEMO_JOBS.every((j: typeof DEMO_JOBS[number]) => existingIds.has(j.id));
     if (hasAllExpected) {
       console.log("[seed] Demo data already up-to-date");
       return;

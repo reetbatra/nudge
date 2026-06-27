@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
 import { useGetSession } from "@workspace/api-client-react";
 import { useKitContext } from "@/context/KitContext";
@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Briefcase, Send, UserRound, Zap, Lock, Gift } from "lucide-react";
+import { Briefcase, Send, UserRound, Zap, Lock, Gift, Image, Mail, X } from "lucide-react";
 
 const FREE_KIT_LIMIT = 3;
 
@@ -32,6 +32,9 @@ export default function Dump() {
   );
   const [sentBy, setSentBy] = useState("Harkirat");
   const [senderContext, setSenderContext] = useState("thought you'd be perfect");
+  const [imageBase64, setImageBase64] = useState<string | undefined>(undefined);
+  const [userEmail, setUserEmail] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const kitCount = session?.kitCount ?? 0;
   const isSubscribed = session?.isSubscribed ?? false;
@@ -40,10 +43,36 @@ export default function Dump() {
   const kitsLeft = Math.max(0, FREE_KIT_LIMIT - kitCount);
   const atLimit = kitCount >= FREE_KIT_LIMIT && !isSubscribed && !isInTrial;
 
+  const handleImageUpload = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (!file.type.startsWith("image/")) {
+        setRawInput("");
+        setImageBase64(undefined);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64 = reader.result as string;
+        setImageBase64(base64);
+        setRawInput("");
+      };
+      reader.readAsDataURL(file);
+    },
+    []
+  );
+
+  const clearImage = () => {
+    setImageBase64(undefined);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rawInput.trim() || atLimit) return;
-    setInputPayload({ rawInput, sentBy, senderContext });
+    const hasContent = rawInput.trim() || imageBase64;
+    if (!hasContent || atLimit) return;
+    setInputPayload({ rawInput, sentBy, senderContext, imageBase64, userEmail });
     navigate("/loading");
   };
 
@@ -116,7 +145,7 @@ export default function Dump() {
             New Dump
           </CardTitle>
           <CardDescription>
-            Forwarded from WhatsApp, Twitter, or LinkedIn? Paste it below.
+            Forwarded from WhatsApp, Twitter, or LinkedIn? Paste it below, or upload a screenshot.
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-6">
@@ -125,15 +154,58 @@ export default function Dump() {
               <Label htmlFor="rawInput" className="text-sm font-semibold">
                 The Job / Message
               </Label>
-              <Textarea
-                id="rawInput"
-                placeholder="Paste a URL or raw message text here..."
-                className="min-h-[150px] font-mono text-sm bg-white"
-                value={rawInput}
-                onChange={(e) => setRawInput(e.target.value)}
-                required
-                disabled={atLimit}
-              />
+              {!imageBase64 ? (
+                <Textarea
+                  id="rawInput"
+                  placeholder="Paste a URL or raw message text here..."
+                  className="min-h-[150px] font-mono text-sm bg-white"
+                  value={rawInput}
+                  onChange={(e) => setRawInput(e.target.value)}
+                  required={!imageBase64}
+                  disabled={atLimit}
+                />
+              ) : (
+                <div className="relative rounded-lg overflow-hidden border border-border bg-white">
+                  <img
+                    src={imageBase64}
+                    alt="Uploaded screenshot"
+                    className="max-h-[300px] w-full object-contain"
+                  />
+                  <button
+                    type="button"
+                    onClick={clearImage}
+                    className="absolute top-2 right-2 bg-black/60 text-white rounded-full p-1 hover:bg-black/80 transition-colors"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
+              {!imageBase64 && (
+                <div className="flex items-center gap-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleImageUpload}
+                    disabled={atLimit}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={atLimit}
+                  >
+                    <Image className="w-4 h-4" />
+                    Or upload a screenshot
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    WhatsApp, LinkedIn, Twitter, even a photo of your screen
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -173,10 +245,29 @@ export default function Dump() {
               </div>
             </div>
 
+            <div className="space-y-2">
+              <Label
+                htmlFor="userEmail"
+                className="text-sm font-semibold flex items-center gap-2"
+              >
+                <Mail className="w-4 h-4 text-muted-foreground" />
+                Your email (for follow-up reminders)
+              </Label>
+              <Input
+                id="userEmail"
+                type="email"
+                placeholder="you@example.com"
+                className="bg-white"
+                value={userEmail}
+                onChange={(e) => setUserEmail(e.target.value)}
+                disabled={atLimit}
+              />
+            </div>
+
             <Button
               type="submit"
               className="w-full h-12 text-lg font-serif italic tracking-wide mt-4"
-              disabled={isLoading || !rawInput.trim() || atLimit}
+              disabled={isLoading || (!rawInput.trim() && !imageBase64) || atLimit}
             >
               {atLimit ? "Subscribe to Generate Kit" : "Generate Kit"}
             </Button>

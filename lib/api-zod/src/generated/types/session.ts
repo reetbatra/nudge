@@ -14,4 +14,6 @@ export interface Session {
   trialEndAt?: Date | null;
   /** @nullable */
   dodoSubscriptionId?: string | null;
+  /** @nullable */
+  userEmail?: string | null;
 }

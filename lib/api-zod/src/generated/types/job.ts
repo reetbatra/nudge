@@ -30,6 +30,10 @@ export interface Job {
   referralAsk?: string | null;
   resumeTodo: string;
   followUpDate: Date;
+  /** @nullable */
+  followUpEmail?: string | null;
+  /** @nullable */
+  emailSentAt?: Date | null;
   status: JobStatus;
   isDemo?: boolean;
 }

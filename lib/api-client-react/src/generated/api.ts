@@ -26,9 +26,11 @@ import type {
   Job,
   JobUpdate,
   KitInput,
+  ParseImageInput,
   ParseInput,
   ParsedJob,
   Session,
+  SessionPatchInput,
   SubscriptionInput,
   UrlFetchInput,
   UrlFetchResult
@@ -214,6 +216,76 @@ export function useGetSession<TData = Awaited<ReturnType<typeof getSession>>, TE
 
 
 
+
+export const getPatchSessionUrl = () => {
+
+
+
+
+  return `/api/session`
+}
+
+/**
+ * @summary Update session details (e.g., user email)
+ */
+export const patchSession = async (sessionPatchInput: SessionPatchInput, options?: RequestInit): Promise<Session> => {
+
+  return customFetch<Session>(getPatchSessionUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(sessionPatchInput)
+  }
+);}
+
+
+
+
+export const getPatchSessionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchSession>>, TError,{data: BodyType<SessionPatchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof patchSession>>, TError,{data: BodyType<SessionPatchInput>}, TContext> => {
+
+const mutationKey = ['patchSession'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof patchSession>>, {data: BodyType<SessionPatchInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  patchSession(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PatchSessionMutationResult = NonNullable<Awaited<ReturnType<typeof patchSession>>>
+    export type PatchSessionMutationBody = BodyType<SessionPatchInput>
+    export type PatchSessionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update session details (e.g., user email)
+ */
+export const usePatchSession = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof patchSession>>, TError,{data: BodyType<SessionPatchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof patchSession>>,
+        TError,
+        {data: BodyType<SessionPatchInput>},
+        TContext
+      > => {
+      return useMutation(getPatchSessionMutationOptions(options));
+    }
 
 export const getListJobsUrl = () => {
 
@@ -430,6 +502,76 @@ export const useParseJob = <TError = ErrorType<ApiError>,
         TContext
       > => {
       return useMutation(getParseJobMutationOptions(options));
+    }
+
+export const getParseJobImageUrl = () => {
+
+
+
+
+  return `/api/jobs/parse-image`
+}
+
+/**
+ * @summary Parse a screenshot image into structured job metadata using AI vision
+ */
+export const parseJobImage = async (parseImageInput: ParseImageInput, options?: RequestInit): Promise<ParsedJob> => {
+
+  return customFetch<ParsedJob>(getParseJobImageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(parseImageInput)
+  }
+);}
+
+
+
+
+export const getParseJobImageMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseJobImage>>, TError,{data: BodyType<ParseImageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof parseJobImage>>, TError,{data: BodyType<ParseImageInput>}, TContext> => {
+
+const mutationKey = ['parseJobImage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof parseJobImage>>, {data: BodyType<ParseImageInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  parseJobImage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ParseJobImageMutationResult = NonNullable<Awaited<ReturnType<typeof parseJobImage>>>
+    export type ParseJobImageMutationBody = BodyType<ParseImageInput>
+    export type ParseJobImageMutationError = ErrorType<ApiError>
+
+    /**
+ * @summary Parse a screenshot image into structured job metadata using AI vision
+ */
+export const useParseJobImage = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseJobImage>>, TError,{data: BodyType<ParseImageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof parseJobImage>>,
+        TError,
+        {data: BodyType<ParseImageInput>},
+        TContext
+      > => {
+      return useMutation(getParseJobImageMutationOptions(options));
     }
 
 export const getGenerateKitUrl = () => {

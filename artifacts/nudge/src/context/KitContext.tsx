@@ -1,9 +1,14 @@
 import React, { createContext, useContext, useState } from 'react';
 import type { KitInput } from '@workspace/api-client-react';
 
+export interface ExtendedKitInput extends KitInput {
+  imageBase64?: string;
+  userEmail?: string;
+}
+
 interface KitContextType {
-  inputPayload: KitInput | null;
-  setInputPayload: (payload: KitInput | null) => void;
+  inputPayload: ExtendedKitInput | null;
+  setInputPayload: (payload: ExtendedKitInput | null) => void;
 }
 
 export const KitContext = createContext<KitContextType>({
@@ -12,7 +17,7 @@ export const KitContext = createContext<KitContextType>({
 });
 
 export const KitProvider = ({ children }: { children: React.ReactNode }) => {
-  const [inputPayload, setInputPayload] = useState<KitInput | null>(null);
+  const [inputPayload, setInputPayload] = useState<ExtendedKitInput | null>(null);
 
   return (
     <KitContext.Provider value={{ inputPayload, setInputPayload }}>

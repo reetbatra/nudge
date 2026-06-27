@@ -21,6 +21,8 @@ export interface Session {
   trialEndAt?: string | null;
   /** @nullable */
   dodoSubscriptionId?: string | null;
+  /** @nullable */
+  userEmail?: string | null;
 }
 
 /**
@@ -77,6 +79,10 @@ export interface Job {
   referralAsk?: string | null;
   resumeTodo: string;
   followUpDate: string;
+  /** @nullable */
+  followUpEmail?: string | null;
+  /** @nullable */
+  emailSentAt?: string | null;
   status: JobStatus;
   isDemo?: boolean;
 }
@@ -94,6 +100,15 @@ export interface UrlFetchResult {
 
 export interface ParseInput {
   content: string;
+  /** @nullable */
+  sentBy?: string | null;
+  /** @nullable */
+  senderContext?: string | null;
+}
+
+export interface ParseImageInput {
+  /** Base64 data URL of the screenshot image */
+  imageBase64: string;
   /** @nullable */
   sentBy?: string | null;
   /** @nullable */
@@ -165,6 +180,10 @@ export interface BoardStats {
   following_up: number;
   done: number;
   total: number;
+}
+
+export interface SessionPatchInput {
+  userEmail?: string;
 }
 
 export interface SubscriptionInput {
