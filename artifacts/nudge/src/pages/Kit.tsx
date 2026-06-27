@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGetJob, useUpdateJob, getGetJobQueryKey, getListJobsQueryKey } from "@workspace/api-client-react";
 import { useLocation, useParams } from "wouter";
@@ -55,6 +55,32 @@ export default function Kit() {
   });
 
   const updateJob = useUpdateJob();
+
+  const [displayedOutreach, setDisplayedOutreach] = useState("");
+  const [isTyping, setIsTyping] = useState(false);
+  const animatedJobId = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!job?.coldOutreach || animatedJobId.current === job.id) return;
+    animatedJobId.current = job.id;
+    setIsTyping(true);
+    setDisplayedOutreach("");
+
+    let i = 0;
+    const text = job.coldOutreach;
+    const CHAR_DELAY = 8;
+
+    const timer = setInterval(() => {
+      i++;
+      setDisplayedOutreach(text.slice(0, i));
+      if (i >= text.length) {
+        clearInterval(timer);
+        setIsTyping(false);
+      }
+    }, CHAR_DELAY);
+
+    return () => clearInterval(timer);
+  }, [job?.id, job?.coldOutreach]);
 
   if (isLoading) {
     return (
@@ -176,9 +202,12 @@ export default function Kit() {
               <Copy className="w-4 h-4 mr-2" /> Copy
             </Button>
           </CardHeader>
-          <CardContent className="pt-6">
-            <div className="whitespace-pre-wrap font-sans text-foreground/90 leading-relaxed text-sm">
-              {job.coldOutreach}
+          <CardContent className="pt-6 relative">
+            <div className="whitespace-pre-wrap font-sans text-foreground/90 leading-relaxed text-sm min-h-[120px]">
+              {displayedOutreach || job.coldOutreach}
+              {isTyping && (
+                <span className="inline-block w-0.5 h-4 bg-primary ml-0.5 animate-pulse" />
+              )}
             </div>
           </CardContent>
         </Card>

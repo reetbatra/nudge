@@ -102,61 +102,64 @@ Would a 15-minute call work?
   {
     id: "demo-job-004",
     rawInput:
-      "Coinbase has a Senior Software Engineer - Developer Platform opening. You should apply!",
-    sourcePlatform: "text",
-    sentBy: "Rahul",
-    senderContext: "you should apply!",
-    company: "Coinbase",
-    role: "Senior Software Engineer - Developer Platform",
+      "ZKX is hiring a Protocol Developer Advocate — you'd be insane for this role. Check it out!",
+    sourcePlatform: "twitter",
+    sentBy: "0xSiddharth",
+    senderContext: "you'd be insane for this role",
+    company: "ZKX",
+    role: "Protocol Developer Advocate",
     actionType: "apply",
     contactPerson: null,
-    coldOutreach: `Subject: Senior SWE, Developer Platform @ Coinbase
+    coldOutreach: `Subject: Protocol Developer Advocate @ ZKX — Let's Connect
 
-Hi,
+Hi ZKX Team,
 
-My friend Rahul suggested I reach out about the Senior Software Engineer - Developer Platform role at Coinbase.
+0xSiddharth flagged the Protocol Developer Advocate role and I couldn't not reach out.
 
-I've spent five years building developer-facing infrastructure: APIs that serve millions of requests per day, SDKs used by thousands of developers, and internal platforms that cut engineering onboarding time in half. I gravitate toward problems at the intersection of reliability and developer experience.
+I've been deep in the ZK space for two years — running workshops on zero-knowledge proofs, writing technical breakdowns of STARK vs SNARK tradeoffs, and building on-chain on StarkNet. ZKX's bet on permissionless derivatives trading underpinned by ZK proofs is exactly the direction I believe the ecosystem needs to go.
 
-Coinbase's scale and the infrastructure required to support it is genuinely exciting to me. I'd love to talk about what the team is building.
+I want to help developers understand and build on the ZKX protocol. Whether that's writing explainer docs, running hackathon workshops, or creating video breakdowns of the architecture — I'm ready to hit the ground running.
+
+Would love 15 minutes to connect.
 
 [Your Name]`,
     referralAsk: null,
-    resumeTodo: `• Quantify your infrastructure impact (RPS, uptime SLAs, latency improvements)
-• Highlight distributed systems experience — add specific technologies (Kafka, gRPC, k8s)
-• Add any public API or SDK design work with adoption metrics
-• Include your strongest backend languages prominently (Go, TypeScript, Python, Rust)`,
+    resumeTodo: `• Add a dedicated ZK/Web3 section listing specific protocols (StarkNet, zkSync, Polygon zkEVM)
+• Highlight any zero-knowledge proof implementations or audit reviews
+• Link to your most technical on-chain project with a brief architecture note
+• List any hackathon wins or grants received from Ethereum Foundation / Protocol Labs`,
     status: "following_up",
     isDemo: true,
   },
   {
     id: "demo-job-005",
-    rawInput: "https://stripe.com/jobs/listing/developer-advocate-india",
-    sourcePlatform: "linkedin",
+    rawInput:
+      "Linear is looking for a Developer Experience Engineer. This is literally made for you tbh",
+    sourcePlatform: "text",
     sentBy: "Aakash",
-    senderContext: "this has your name on it",
-    company: "Stripe",
-    role: "Developer Advocate - India",
+    senderContext: "this is literally made for you tbh",
+    company: "Linear",
+    role: "Developer Experience Engineer",
     actionType: "apply",
     contactPerson: null,
-    coldOutreach: `Subject: Developer Advocate - India @ Stripe
+    coldOutreach: `Subject: Developer Experience Engineer @ Linear
 
 Hi,
 
-Aakash forwarded the Developer Advocate - India role at Stripe and I knew I had to apply.
+My friend Aakash sent me the Developer Experience Engineer role at Linear and honestly — it felt written for me.
 
-I've been an admirer of Stripe's API design philosophy for years — and I've built production apps on top of it. Turning that hands-on experience into developer education content, community building, and feedback loops back to the product team is exactly what I want to be doing.
+I'm a power Linear user who has built internal tooling on top of the Linear API. The product has the best keyboard-first UX I've encountered in any SaaS, and I find myself evangelising it to every engineering team I work with.
 
-I'm based in India and have deep familiarity with the local developer landscape — the communities, the events, the challenges. I'd bring that context from day one.
+Beyond personal use, I have two years of experience building developer SDKs, writing technical documentation that developers actually read, and running integration workshops. I want to work on tools that developers love — and Linear is at the top of that list.
 
-Open to a quick intro call whenever works.
+Happy to share a portfolio or hop on a call.
 
 [Your Name]`,
     referralAsk: null,
-    resumeTodo: `• Lead with your top developer content piece and its reach (views, shares, GitHub stars)
-• List every developer community you're active in (Discord, Slack, meetups)
-• Highlight any Stripe integration or fintech payment project you've shipped
-• Add public speaking experience — conferences, webinars, internal tech talks`,
+    resumeTodo: `• Lead with your Linear API integration project — include what the integration does and why
+• Add "Developer Tooling" as a skills section (REST APIs, webhooks, OAuth flows, SDKs)
+• Highlight any documentation you've written that developers actively use (link it)
+• Include keyboard-shortcut or productivity tooling projects as differentiators`,
     status: "done",
     isDemo: true,
   },
