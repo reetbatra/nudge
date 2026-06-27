@@ -166,7 +166,7 @@ function Router() {
         </Switch>
       </main>
       <footer className="border-t border-border/40 py-6 text-center text-xs text-muted-foreground">
-        Built with ❤️ by Reet
+        Built with ❤️ by <a href="https://reetbatra.com" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors underline underline-offset-2">Reet</a>
       </footer>
     </div>
   );
