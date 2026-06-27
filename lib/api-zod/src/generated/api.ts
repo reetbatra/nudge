@@ -21,14 +21,14 @@ export const HealthCheckResponse = zod.object({
  */
 export const GetSessionResponse = zod.object({
   "sessionId": zod.string(),
-  "kitCount": zod.number().describe('Number of kits remaining (0-3 for free tier)'),
+  "kitCount": zod.number(),
   "isSubscribed": zod.boolean(),
   "dodoSubscriptionId": zod.string().nullish()
 })
 
 
 /**
- * @summary List all saved jobs
+ * @summary List all saved jobs for the session
  */
 export const ListJobsResponseItem = zod.object({
   "id": zod.string(),
@@ -45,18 +45,58 @@ export const ListJobsResponseItem = zod.object({
   "referralAsk": zod.string().nullish(),
   "resumeTodo": zod.string(),
   "followUpDate": zod.coerce.date(),
-  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done'])
+  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']),
+  "isDemo": zod.boolean().optional()
 })
 export const ListJobsResponse = zod.array(ListJobsResponseItem)
 
 
 /**
- * @summary Generate an outreach kit from raw input (streams SSE)
+ * @summary Fetch readable content from a URL via Jina Reader
  */
-export const GenerateKitBody = zod.object({
-  "rawInput": zod.string().describe('URL, tweet text, or WhatsApp message'),
+export const FetchUrlBody = zod.object({
+  "url": zod.string()
+})
+
+export const FetchUrlResponse = zod.object({
+  "content": zod.string(),
+  "isUrl": zod.boolean(),
+  "resolvedUrl": zod.string().nullish()
+})
+
+
+/**
+ * @summary Parse raw text/content into structured job metadata
+ */
+export const ParseJobBody = zod.object({
+  "content": zod.string(),
   "sentBy": zod.string().nullish(),
   "senderContext": zod.string().nullish()
+})
+
+export const ParseJobResponse = zod.object({
+  "company": zod.string(),
+  "role": zod.string(),
+  "actionType": zod.enum(['apply', 'connect', 'refer']),
+  "contactPerson": zod.string().nullish(),
+  "sourcePlatform": zod.enum(['linkedin', 'twitter', 'job_site', 'text'])
+})
+
+
+/**
+ * @summary Generate outreach kit (streams SSE cold outreach text, resolves to saved Job)
+ */
+export const GenerateKitBody = zod.object({
+  "rawInput": zod.string(),
+  "sentBy": zod.string().nullish(),
+  "senderContext": zod.string().nullish(),
+  "parsed": zod.object({
+  "company": zod.string(),
+  "role": zod.string(),
+  "actionType": zod.enum(['apply', 'connect', 'refer']),
+  "contactPerson": zod.string().nullish(),
+  "sourcePlatform": zod.enum(['linkedin', 'twitter', 'job_site', 'text'])
+}).optional()
 })
 
 export const GenerateKitResponse = zod.object({
@@ -74,7 +114,21 @@ export const GenerateKitResponse = zod.object({
   "referralAsk": zod.string().nullish(),
   "resumeTodo": zod.string(),
   "followUpDate": zod.coerce.date(),
-  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done'])
+  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']),
+  "isDemo": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Board statistics grouped by status column
+ */
+export const GetBoardStatsResponse = zod.object({
+  "new": zod.number(),
+  "in_progress": zod.number(),
+  "applied": zod.number(),
+  "following_up": zod.number(),
+  "done": zod.number(),
+  "total": zod.number()
 })
 
 
@@ -100,7 +154,8 @@ export const GetJobResponse = zod.object({
   "referralAsk": zod.string().nullish(),
   "resumeTodo": zod.string(),
   "followUpDate": zod.coerce.date(),
-  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done'])
+  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']),
+  "isDemo": zod.boolean().optional()
 })
 
 
@@ -132,20 +187,8 @@ export const UpdateJobResponse = zod.object({
   "referralAsk": zod.string().nullish(),
   "resumeTodo": zod.string(),
   "followUpDate": zod.coerce.date(),
-  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done'])
-})
-
-
-/**
- * @summary Get board statistics (counts per column)
- */
-export const GetBoardStatsResponse = zod.object({
-  "new": zod.number(),
-  "in_progress": zod.number(),
-  "applied": zod.number(),
-  "following_up": zod.number(),
-  "done": zod.number(),
-  "total": zod.number()
+  "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']),
+  "isDemo": zod.boolean().optional()
 })
 
 
@@ -158,7 +201,7 @@ export const CreateSubscriptionBody = zod.object({
 
 export const CreateSubscriptionResponse = zod.object({
   "sessionId": zod.string(),
-  "kitCount": zod.number().describe('Number of kits remaining (0-3 for free tier)'),
+  "kitCount": zod.number(),
   "isSubscribed": zod.boolean(),
   "dodoSubscriptionId": zod.string().nullish()
 })

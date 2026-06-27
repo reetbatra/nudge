@@ -15,7 +15,6 @@ export interface ApiError {
 
 export interface Session {
   sessionId: string;
-  /** Number of kits remaining (0-3 for free tier) */
   kitCount: number;
   isSubscribed: boolean;
   /** @nullable */
@@ -77,15 +76,63 @@ export interface Job {
   resumeTodo: string;
   followUpDate: string;
   status: JobStatus;
+  isDemo?: boolean;
+}
+
+export interface UrlFetchInput {
+  url: string;
+}
+
+export interface UrlFetchResult {
+  content: string;
+  isUrl: boolean;
+  /** @nullable */
+  resolvedUrl?: string | null;
+}
+
+export interface ParseInput {
+  content: string;
+  /** @nullable */
+  sentBy?: string | null;
+  /** @nullable */
+  senderContext?: string | null;
+}
+
+export type ParsedJobActionType = typeof ParsedJobActionType[keyof typeof ParsedJobActionType];
+
+
+export const ParsedJobActionType = {
+  apply: 'apply',
+  connect: 'connect',
+  refer: 'refer',
+} as const;
+
+export type ParsedJobSourcePlatform = typeof ParsedJobSourcePlatform[keyof typeof ParsedJobSourcePlatform];
+
+
+export const ParsedJobSourcePlatform = {
+  linkedin: 'linkedin',
+  twitter: 'twitter',
+  job_site: 'job_site',
+  text: 'text',
+} as const;
+
+export interface ParsedJob {
+  company: string;
+  role: string;
+  actionType: ParsedJobActionType;
+  /** @nullable */
+  contactPerson?: string | null;
+  sourcePlatform: ParsedJobSourcePlatform;
 }
 
 export interface KitInput {
-  /** URL, tweet text, or WhatsApp message */
   rawInput: string;
   /** @nullable */
   sentBy?: string | null;
   /** @nullable */
   senderContext?: string | null;
+  parsed?: ParsedJob;
 }
 
 export type JobUpdateStatus = typeof JobUpdateStatus[keyof typeof JobUpdateStatus];

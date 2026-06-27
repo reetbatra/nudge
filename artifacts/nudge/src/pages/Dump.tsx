@@ -7,26 +7,29 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Briefcase, Send, UserRound } from "lucide-react";
+import { Briefcase, Send, UserRound, Zap, Lock } from "lucide-react";
+
+const FREE_KIT_LIMIT = 3;
 
 export default function Dump() {
   const [, navigate] = useLocation();
   const { setInputPayload } = useKitContext();
   const { data: session, isLoading } = useGetSession();
 
-  const [rawInput, setRawInput] = useState("https://linkedin.com/jobs/view/senior-devrel-dodo-payments");
+  const [rawInput, setRawInput] = useState(
+    "https://linkedin.com/jobs/view/senior-devrel-dodo-payments"
+  );
   const [sentBy, setSentBy] = useState("Harkirat");
   const [senderContext, setSenderContext] = useState("thought you'd be perfect");
 
+  const kitCount = session?.kitCount ?? 0;
+  const isSubscribed = session?.isSubscribed ?? false;
+  const kitsLeft = Math.max(0, FREE_KIT_LIMIT - kitCount);
+  const atLimit = kitCount >= FREE_KIT_LIMIT && !isSubscribed;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rawInput.trim()) return;
-
-    if (session && session.kitCount >= 3 && !session.isSubscribed) {
-      navigate("/paywall");
-      return;
-    }
-
+    if (!rawInput.trim() || atLimit) return;
     setInputPayload({ rawInput, sentBy, senderContext });
     navigate("/loading");
   };
@@ -38,9 +41,40 @@ export default function Dump() {
           Job opportunities, activated.
         </h1>
         <p className="text-lg text-muted-foreground max-w-xl mx-auto">
-          Paste a job link or a message from a friend. Get a ready-to-send cold email, referral ask, and resume to-do list in 30 seconds.
+          Paste a job link or a message from a friend. Get a ready-to-send cold
+          email, referral ask, and resume to-do list in 30 seconds.
         </p>
       </div>
+
+      {!isSubscribed && !isLoading && kitCount > 0 && (
+        <div
+          className={`mb-6 rounded-lg px-5 py-4 flex items-center justify-between gap-4 border ${
+            atLimit
+              ? "bg-destructive/10 border-destructive/30 text-destructive"
+              : "bg-primary/8 border-primary/20 text-foreground"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            {atLimit ? (
+              <Lock className="w-5 h-5 shrink-0" />
+            ) : (
+              <Zap className="w-5 h-5 shrink-0 text-primary" />
+            )}
+            <span className="text-sm font-medium">
+              {atLimit
+                ? "You've used all 3 free kits."
+                : `${kitsLeft} free kit${kitsLeft === 1 ? "" : "s"} remaining`}
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant={atLimit ? "destructive" : "outline"}
+            onClick={() => navigate("/paywall")}
+          >
+            {atLimit ? "Subscribe to continue" : "Go unlimited — ₹49/mo"}
+          </Button>
+        </div>
+      )}
 
       <Card className="shadow-lg border-primary/10">
         <CardHeader className="bg-primary/5 pb-6 border-b border-primary/10">
@@ -55,20 +89,26 @@ export default function Dump() {
         <CardContent className="pt-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="rawInput" className="text-sm font-semibold">The Job / Message</Label>
+              <Label htmlFor="rawInput" className="text-sm font-semibold">
+                The Job / Message
+              </Label>
               <Textarea
                 id="rawInput"
-                placeholder="Paste URL or raw message text here..."
+                placeholder="Paste a URL or raw message text here..."
                 className="min-h-[150px] font-mono text-sm bg-white"
                 value={rawInput}
                 onChange={(e) => setRawInput(e.target.value)}
                 required
+                disabled={atLimit}
               />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
-                <Label htmlFor="sentBy" className="text-sm font-semibold flex items-center gap-2">
+                <Label
+                  htmlFor="sentBy"
+                  className="text-sm font-semibold flex items-center gap-2"
+                >
                   <UserRound className="w-4 h-4 text-muted-foreground" />
                   Sent by (Optional)
                 </Label>
@@ -78,10 +118,14 @@ export default function Dump() {
                   className="bg-white"
                   value={sentBy}
                   onChange={(e) => setSentBy(e.target.value)}
+                  disabled={atLimit}
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="senderContext" className="text-sm font-semibold flex items-center gap-2">
+                <Label
+                  htmlFor="senderContext"
+                  className="text-sm font-semibold flex items-center gap-2"
+                >
                   <Send className="w-4 h-4 text-muted-foreground" />
                   What did they say? (Optional)
                 </Label>
@@ -91,16 +135,17 @@ export default function Dump() {
                   className="bg-white"
                   value={senderContext}
                   onChange={(e) => setSenderContext(e.target.value)}
+                  disabled={atLimit}
                 />
               </div>
             </div>
 
-            <Button 
-              type="submit" 
+            <Button
+              type="submit"
               className="w-full h-12 text-lg font-serif italic tracking-wide mt-4"
-              disabled={isLoading || !rawInput.trim()}
+              disabled={isLoading || !rawInput.trim() || atLimit}
             >
-              Generate Kit
+              {atLimit ? "Subscribe to Generate Kit" : "Generate Kit"}
             </Button>
           </form>
         </CardContent>

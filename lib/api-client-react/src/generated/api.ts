@@ -26,8 +26,12 @@ import type {
   Job,
   JobUpdate,
   KitInput,
+  ParseInput,
+  ParsedJob,
   Session,
-  SubscriptionInput
+  SubscriptionInput,
+  UrlFetchInput,
+  UrlFetchResult
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -220,7 +224,7 @@ export const getListJobsUrl = () => {
 }
 
 /**
- * @summary List all saved jobs
+ * @summary List all saved jobs for the session
  */
 export const listJobs = async ( options?: RequestInit): Promise<Job[]> => {
 
@@ -267,7 +271,7 @@ export type ListJobsQueryError = ErrorType<unknown>
 
 
 /**
- * @summary List all saved jobs
+ * @summary List all saved jobs for the session
  */
 
 export function useListJobs<TData = Awaited<ReturnType<typeof listJobs>>, TError = ErrorType<unknown>>(
@@ -288,6 +292,146 @@ export function useListJobs<TData = Awaited<ReturnType<typeof listJobs>>, TError
 
 
 
+export const getFetchUrlUrl = () => {
+
+
+
+
+  return `/api/jobs/fetch-url`
+}
+
+/**
+ * @summary Fetch readable content from a URL via Jina Reader
+ */
+export const fetchUrl = async (urlFetchInput: UrlFetchInput, options?: RequestInit): Promise<UrlFetchResult> => {
+
+  return customFetch<UrlFetchResult>(getFetchUrlUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(urlFetchInput)
+  }
+);}
+
+
+
+
+export const getFetchUrlMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fetchUrl>>, TError,{data: BodyType<UrlFetchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof fetchUrl>>, TError,{data: BodyType<UrlFetchInput>}, TContext> => {
+
+const mutationKey = ['fetchUrl'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof fetchUrl>>, {data: BodyType<UrlFetchInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  fetchUrl(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type FetchUrlMutationResult = NonNullable<Awaited<ReturnType<typeof fetchUrl>>>
+    export type FetchUrlMutationBody = BodyType<UrlFetchInput>
+    export type FetchUrlMutationError = ErrorType<ApiError>
+
+    /**
+ * @summary Fetch readable content from a URL via Jina Reader
+ */
+export const useFetchUrl = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof fetchUrl>>, TError,{data: BodyType<UrlFetchInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof fetchUrl>>,
+        TError,
+        {data: BodyType<UrlFetchInput>},
+        TContext
+      > => {
+      return useMutation(getFetchUrlMutationOptions(options));
+    }
+
+export const getParseJobUrl = () => {
+
+
+
+
+  return `/api/jobs/parse`
+}
+
+/**
+ * @summary Parse raw text/content into structured job metadata
+ */
+export const parseJob = async (parseInput: ParseInput, options?: RequestInit): Promise<ParsedJob> => {
+
+  return customFetch<ParsedJob>(getParseJobUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(parseInput)
+  }
+);}
+
+
+
+
+export const getParseJobMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseJob>>, TError,{data: BodyType<ParseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof parseJob>>, TError,{data: BodyType<ParseInput>}, TContext> => {
+
+const mutationKey = ['parseJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof parseJob>>, {data: BodyType<ParseInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  parseJob(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ParseJobMutationResult = NonNullable<Awaited<ReturnType<typeof parseJob>>>
+    export type ParseJobMutationBody = BodyType<ParseInput>
+    export type ParseJobMutationError = ErrorType<ApiError>
+
+    /**
+ * @summary Parse raw text/content into structured job metadata
+ */
+export const useParseJob = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof parseJob>>, TError,{data: BodyType<ParseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof parseJob>>,
+        TError,
+        {data: BodyType<ParseInput>},
+        TContext
+      > => {
+      return useMutation(getParseJobMutationOptions(options));
+    }
+
 export const getGenerateKitUrl = () => {
 
 
@@ -297,7 +441,7 @@ export const getGenerateKitUrl = () => {
 }
 
 /**
- * @summary Generate an outreach kit from raw input (streams SSE)
+ * @summary Generate outreach kit (streams SSE cold outreach text, resolves to saved Job)
  */
 export const generateKit = async (kitInput: KitInput, options?: RequestInit): Promise<Job> => {
 
@@ -345,7 +489,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type GenerateKitMutationError = ErrorType<ApiError>
 
     /**
- * @summary Generate an outreach kit from raw input (streams SSE)
+ * @summary Generate outreach kit (streams SSE cold outreach text, resolves to saved Job)
  */
 export const useGenerateKit = <TError = ErrorType<ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateKit>>, TError,{data: BodyType<KitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -357,6 +501,83 @@ export const useGenerateKit = <TError = ErrorType<ApiError>,
       > => {
       return useMutation(getGenerateKitMutationOptions(options));
     }
+
+export const getGetBoardStatsUrl = () => {
+
+
+
+
+  return `/api/jobs/stats`
+}
+
+/**
+ * @summary Board statistics grouped by status column
+ */
+export const getBoardStats = async ( options?: RequestInit): Promise<BoardStats> => {
+
+  return customFetch<BoardStats>(getGetBoardStatsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBoardStatsQueryKey = () => {
+    return [
+    `/api/jobs/stats`
+    ] as const;
+    }
+
+
+export const getGetBoardStatsQueryOptions = <TData = Awaited<ReturnType<typeof getBoardStats>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBoardStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBoardStatsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBoardStats>>> = ({ signal }) => getBoardStats({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBoardStats>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBoardStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getBoardStats>>>
+export type GetBoardStatsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Board statistics grouped by status column
+ */
+
+export function useGetBoardStats<TData = Awaited<ReturnType<typeof getBoardStats>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBoardStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBoardStatsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetJobUrl = (id: string,) => {
 
@@ -505,83 +726,6 @@ export const useUpdateJob = <TError = ErrorType<ApiError>,
       > => {
       return useMutation(getUpdateJobMutationOptions(options));
     }
-
-export const getGetBoardStatsUrl = () => {
-
-
-
-
-  return `/api/jobs/stats`
-}
-
-/**
- * @summary Get board statistics (counts per column)
- */
-export const getBoardStats = async ( options?: RequestInit): Promise<BoardStats> => {
-
-  return customFetch<BoardStats>(getGetBoardStatsUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetBoardStatsQueryKey = () => {
-    return [
-    `/api/jobs/stats`
-    ] as const;
-    }
-
-
-export const getGetBoardStatsQueryOptions = <TData = Awaited<ReturnType<typeof getBoardStats>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBoardStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetBoardStatsQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBoardStats>>> = ({ signal }) => getBoardStats({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBoardStats>>, TError, TData> & { queryKey: QueryKey }
-}
-
-export type GetBoardStatsQueryResult = NonNullable<Awaited<ReturnType<typeof getBoardStats>>>
-export type GetBoardStatsQueryError = ErrorType<unknown>
-
-
-/**
- * @summary Get board statistics (counts per column)
- */
-
-export function useGetBoardStats<TData = Awaited<ReturnType<typeof getBoardStats>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBoardStats>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-
-  const queryOptions = getGetBoardStatsQueryOptions(options)
-
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
 
 export const getCreateSubscriptionUrl = () => {
 

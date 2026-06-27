@@ -1,65 +1,163 @@
-import { useGetJob, useUpdateJob, JobStatus } from "@workspace/api-client-react";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useGetJob, useUpdateJob, getGetJobQueryKey, getListJobsQueryKey } from "@workspace/api-client-react";
 import { useLocation, useParams } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "@/hooks/use-toast";
-import { Copy, ArrowRight, Briefcase, Mail, CheckCircle2 } from "lucide-react";
+import { Copy, ArrowRight, Briefcase, Mail, FileText, Users, CheckCheck } from "lucide-react";
 import { format } from "date-fns";
+
+function ResumeTodoChecklist({ text }: { text: string }) {
+  const lines = text
+    .split("\n")
+    .map((l) => l.replace(/^[•\-*]\s*/, "").trim())
+    .filter(Boolean);
+
+  const [checked, setChecked] = useState<Record<number, boolean>>({});
+
+  const toggle = (i: number) =>
+    setChecked((prev) => ({ ...prev, [i]: !prev[i] }));
+
+  return (
+    <ul className="space-y-3">
+      {lines.map((line, i) => (
+        <li key={i} className="flex items-start gap-3">
+          <Checkbox
+            id={`todo-${i}`}
+            checked={!!checked[i]}
+            onCheckedChange={() => toggle(i)}
+            className="mt-0.5 border-primary/40 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+          />
+          <label
+            htmlFor={`todo-${i}`}
+            className={`text-sm leading-relaxed cursor-pointer transition-colors ${
+              checked[i] ? "line-through text-muted-foreground" : "text-foreground/90"
+            }`}
+          >
+            {line}
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default function Kit() {
   const { id } = useParams<{ id: string }>();
   const [, navigate] = useLocation();
+  const queryClient = useQueryClient();
 
   const { data: job, isLoading } = useGetJob(id || "", {
-    query: { enabled: !!id }
+    query: { enabled: !!id },
   });
 
   const updateJob = useUpdateJob();
 
   if (isLoading) {
-    return <div className="p-24 text-center text-muted-foreground font-medium">Loading kit...</div>;
+    return (
+      <div className="p-24 text-center text-muted-foreground font-medium">
+        Loading kit...
+      </div>
+    );
   }
 
   if (!job) {
-    return <div className="p-24 text-center text-destructive font-medium">Kit not found.</div>;
+    return (
+      <div className="p-24 text-center text-destructive font-medium">
+        Kit not found.
+      </div>
+    );
   }
 
   const handleCopy = (text: string, type: string) => {
     navigator.clipboard.writeText(text);
-    toast({ title: `Copied ${type} to clipboard` });
+    toast({ title: `${type} copied to clipboard` });
   };
 
-  const handleMoveToBoard = () => {
-    if (job.status === "new") {
-      updateJob.mutate({ id: job.id, data: { status: "in_progress" as JobStatus } }, {
-        onSuccess: () => navigate("/board")
-      });
-    } else {
-      navigate("/board");
-    }
+  const handleMarkApplied = () => {
+    updateJob.mutate(
+      { id: job.id, data: { status: "applied" } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(job.id) });
+          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+          toast({ title: "Marked as Applied" });
+          navigate("/board");
+        },
+      }
+    );
+  };
+
+  const handleSaveForLater = () => {
+    updateJob.mutate(
+      { id: job.id, data: { status: "in_progress" } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(job.id) });
+          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+          toast({ title: "Saved for later" });
+          navigate("/board");
+        },
+      }
+    );
+  };
+
+  const actionLabel: Record<string, string> = {
+    apply: "Apply",
+    connect: "Connect",
+    refer: "Refer",
   };
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-12">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-10">
+    <div className="container mx-auto max-w-4xl px-4 py-10">
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 mb-10">
         <div>
-          <div className="flex items-center gap-3 mb-2">
+          <div className="flex items-center gap-3 mb-2 flex-wrap">
             <h1 className="text-3xl font-serif font-bold text-foreground">
               {job.role}
             </h1>
-            <Badge variant="secondary" className="uppercase tracking-wider text-xs">
-              {job.actionType}
+            <Badge
+              variant="secondary"
+              className="uppercase tracking-wider text-xs bg-primary/10 text-primary border-primary/20"
+            >
+              {actionLabel[job.actionType] ?? job.actionType}
             </Badge>
           </div>
           <div className="text-lg text-muted-foreground flex items-center gap-2">
             <Briefcase className="w-5 h-5" />
-            {job.company} {job.contactPerson ? ` • Contact: ${job.contactPerson}` : ""}
+            {job.company}
+            {job.contactPerson ? ` — ${job.contactPerson}` : ""}
           </div>
+          {job.sentBy && (
+            <p className="text-sm text-muted-foreground mt-1">
+              Forwarded by <span className="font-medium text-foreground">{job.sentBy}</span>
+              {job.senderContext ? ` — "${job.senderContext}"` : ""}
+            </p>
+          )}
         </div>
-        <Button onClick={handleMoveToBoard} size="lg" className="gap-2">
-          View on Board <ArrowRight className="w-4 h-4" />
-        </Button>
+
+        <div className="flex flex-col sm:flex-row gap-3 shrink-0">
+          <Button
+            onClick={handleMarkApplied}
+            disabled={updateJob.isPending || job.status === "applied"}
+            className="gap-2"
+          >
+            <CheckCheck className="w-4 h-4" />
+            Mark as Applied
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleSaveForLater}
+            disabled={updateJob.isPending}
+            className="gap-2"
+          >
+            <ArrowRight className="w-4 h-4" />
+            Save for Later
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-8">
@@ -70,12 +168,16 @@ export default function Kit() {
               <Mail className="w-5 h-5 text-primary" />
               Cold Outreach
             </CardTitle>
-            <Button variant="outline" size="sm" onClick={() => handleCopy(job.coldOutreach, "Cold Email")}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleCopy(job.coldOutreach, "Cold outreach email")}
+            >
               <Copy className="w-4 h-4 mr-2" /> Copy
             </Button>
           </CardHeader>
           <CardContent className="pt-6">
-            <div className="whitespace-pre-wrap font-sans text-foreground/90 leading-relaxed">
+            <div className="whitespace-pre-wrap font-sans text-foreground/90 leading-relaxed text-sm">
               {job.coldOutreach}
             </div>
           </CardContent>
@@ -83,18 +185,22 @@ export default function Kit() {
 
         {job.referralAsk && (
           <Card className="shadow-md border-border relative overflow-hidden">
-             <div className="absolute top-0 left-0 w-1 h-full bg-blue-500" />
+            <div className="absolute top-0 left-0 w-1 h-full bg-blue-500" />
             <CardHeader className="flex flex-row items-center justify-between pb-4 bg-muted/50">
               <CardTitle className="font-serif text-xl flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5 text-blue-500" />
+                <Users className="w-5 h-5 text-blue-500" />
                 Referral Ask
               </CardTitle>
-              <Button variant="outline" size="sm" onClick={() => handleCopy(job.referralAsk!, "Referral Ask")}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleCopy(job.referralAsk!, "Referral ask")}
+              >
                 <Copy className="w-4 h-4 mr-2" /> Copy
               </Button>
             </CardHeader>
             <CardContent className="pt-6">
-              <div className="whitespace-pre-wrap font-sans text-foreground/90 leading-relaxed">
+              <div className="whitespace-pre-wrap font-sans text-foreground/90 leading-relaxed text-sm">
                 {job.referralAsk}
               </div>
             </CardContent>
@@ -105,23 +211,27 @@ export default function Kit() {
           <div className="absolute top-0 left-0 w-1 h-full bg-purple-500" />
           <CardHeader className="flex flex-row items-center justify-between pb-4 bg-muted/50">
             <CardTitle className="font-serif text-xl flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-purple-500" />
+              <FileText className="w-5 h-5 text-purple-500" />
               Resume To-Do
             </CardTitle>
-            <Button variant="outline" size="sm" onClick={() => handleCopy(job.resumeTodo, "Resume To-Do")}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleCopy(job.resumeTodo, "Resume to-do")}
+            >
               <Copy className="w-4 h-4 mr-2" /> Copy
             </Button>
           </CardHeader>
           <CardContent className="pt-6">
-            <div className="whitespace-pre-wrap font-sans text-foreground/90 leading-relaxed">
-              {job.resumeTodo}
-            </div>
+            <ResumeTodoChecklist text={job.resumeTodo} />
           </CardContent>
         </Card>
 
-        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground justify-center p-4">
-          <span>Follow up reminder set for:</span>
-          <span className="text-foreground">{format(new Date(job.followUpDate), 'MMMM d, yyyy')}</span>
+        <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground justify-center py-4">
+          <span>Follow-up reminder:</span>
+          <span className="text-foreground font-semibold">
+            {format(new Date(job.followUpDate), "MMMM d, yyyy")}
+          </span>
         </div>
       </div>
     </div>

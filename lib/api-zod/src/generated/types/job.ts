@@ -31,4 +31,5 @@ export interface Job {
   resumeTodo: string;
   followUpDate: Date;
   status: JobStatus;
+  isDemo?: boolean;
 }

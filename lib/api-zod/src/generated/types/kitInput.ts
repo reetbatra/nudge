@@ -5,12 +5,13 @@
  * Nudge API — job opportunity activation kit
  * OpenAPI spec version: 0.1.0
  */
+import type { ParsedJob } from './parsedJob';
 
 export interface KitInput {
-  /** URL, tweet text, or WhatsApp message */
   rawInput: string;
   /** @nullable */
   sentBy?: string | null;
   /** @nullable */
   senderContext?: string | null;
+  parsed?: ParsedJob;
 }

@@ -8,7 +8,6 @@
 
 export interface Session {
   sessionId: string;
-  /** Number of kits remaining (0-3 for free tier) */
   kitCount: number;
   isSubscribed: boolean;
   /** @nullable */

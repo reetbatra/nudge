@@ -9,6 +9,7 @@ import { getOrCreateSession } from "./session";
 const router: IRouter = Router();
 
 const FREE_KIT_LIMIT = 3;
+const DEMO_SESSION_ID = "demo-session-nudge-001";
 
 function getAIClient() {
   return new OpenAI({
@@ -18,6 +19,167 @@ function getAIClient() {
 }
 
 const AI_MODEL = "claude-3-7-sonnet-20250219";
+
+function isUrl(str: string): boolean {
+  try {
+    const url = new URL(str.trim());
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function jobRow(job: typeof jobsTable.$inferSelect) {
+  return {
+    id: job.id,
+    createdAt: job.createdAt,
+    rawInput: job.rawInput,
+    sourcePlatform: job.sourcePlatform,
+    sentBy: job.sentBy,
+    senderContext: job.senderContext,
+    company: job.company,
+    role: job.role,
+    actionType: job.actionType,
+    contactPerson: job.contactPerson,
+    coldOutreach: job.coldOutreach,
+    referralAsk: job.referralAsk,
+    resumeTodo: job.resumeTodo,
+    followUpDate: job.followUpDate,
+    status: job.status,
+    isDemo: job.isDemo,
+  };
+}
+
+async function parseJobContent(
+  ai: OpenAI,
+  content: string,
+  sentBy?: string,
+  senderContext?: string
+): Promise<{
+  company: string;
+  role: string;
+  actionType: string;
+  contactPerson: string | null;
+  sourcePlatform: string;
+}> {
+  const parsePrompt = `You are a job opportunity parser. Extract structured information from the following content.
+
+Content: ${content.slice(0, 4000)}
+Sent by: ${sentBy || "unknown"}
+Context: ${senderContext || "none provided"}
+
+Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks) containing exactly these fields:
+{
+  "company": "company name (string)",
+  "role": "job title (string)",
+  "actionType": "apply" or "connect" or "refer",
+  "contactPerson": "name if explicitly mentioned, otherwise null",
+  "sourcePlatform": "linkedin" or "twitter" or "job_site" or "text"
+}`;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await ai.chat.completions.create({
+      model: AI_MODEL,
+      max_tokens: 500,
+      messages: [{ role: "user", content: parsePrompt }],
+    });
+
+    const text = response.choices[0]?.message?.content ?? "";
+    try {
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) throw new Error("No JSON found");
+      const parsed = JSON.parse(jsonMatch[0]);
+      if (!parsed.company || !parsed.role) throw new Error("Missing required fields");
+      return {
+        company: String(parsed.company),
+        role: String(parsed.role),
+        actionType: ["apply", "connect", "refer"].includes(parsed.actionType)
+          ? parsed.actionType
+          : "apply",
+        contactPerson: parsed.contactPerson || null,
+        sourcePlatform: ["linkedin", "twitter", "job_site", "text"].includes(
+          parsed.sourcePlatform
+        )
+          ? parsed.sourcePlatform
+          : "text",
+      };
+    } catch {
+      if (attempt === 1) {
+        return {
+          company: "Unknown Company",
+          role: "Unknown Role",
+          actionType: "apply",
+          contactPerson: null,
+          sourcePlatform: "text",
+        };
+      }
+    }
+  }
+  return {
+    company: "Unknown Company",
+    role: "Unknown Role",
+    actionType: "apply",
+    contactPerson: null,
+    sourcePlatform: "text",
+  };
+}
+
+router.post("/jobs/fetch-url", async (req: Request, res: Response) => {
+  try {
+    const { url } = req.body as { url: string };
+    if (!url?.trim()) {
+      res.status(400).json({ error: "url is required" });
+      return;
+    }
+    if (!isUrl(url)) {
+      res.status(400).json({ error: "Not a valid URL" });
+      return;
+    }
+
+    const jinaUrl = `https://r.jina.ai/${url.trim()}`;
+    const response = await fetch(jinaUrl, {
+      headers: { Accept: "text/plain" },
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (!response.ok) {
+      res.status(400).json({ error: "Failed to fetch URL content" });
+      return;
+    }
+
+    const content = await response.text();
+    res.json({ content: content.slice(0, 8000), isUrl: true, resolvedUrl: url });
+  } catch {
+    res.status(400).json({ error: "Failed to fetch URL content" });
+  }
+});
+
+router.post("/jobs/parse", async (req: Request, res: Response) => {
+  try {
+    const { content, sentBy, senderContext } = req.body as {
+      content: string;
+      sentBy?: string;
+      senderContext?: string;
+    };
+
+    if (!content?.trim()) {
+      res.status(400).json({ error: "content is required" });
+      return;
+    }
+
+    const ai = getAIClient();
+    const parsed = await parseJobContent(ai, content, sentBy, senderContext);
+
+    if (parsed.company === "Unknown Company" && parsed.role === "Unknown Role") {
+      res.status(422).json({ error: "Could not parse job info from the content" });
+      return;
+    }
+
+    res.json(parsed);
+  } catch {
+    res.status(422).json({ error: "Could not parse job info" });
+  }
+});
 
 router.get("/jobs/stats", async (req: Request, res: Response) => {
   try {
@@ -46,7 +208,7 @@ router.get("/jobs/stats", async (req: Request, res: Response) => {
     }
 
     res.json({ ...stats, total });
-  } catch (err) {
+  } catch {
     res.status(500).json({ error: "Failed to get board stats" });
   }
 });
@@ -60,10 +222,17 @@ router.post("/jobs/generate", async (req: Request, res: Response) => {
       return;
     }
 
-    const { rawInput, sentBy, senderContext } = req.body as {
+    const { rawInput, sentBy, senderContext, parsed: preParsed } = req.body as {
       rawInput: string;
       sentBy?: string;
       senderContext?: string;
+      parsed?: {
+        company: string;
+        role: string;
+        actionType: string;
+        contactPerson: string | null;
+        sourcePlatform: string;
+      };
     };
 
     if (!rawInput?.trim()) {
@@ -82,48 +251,7 @@ router.post("/jobs/generate", async (req: Request, res: Response) => {
 
     const ai = getAIClient();
 
-    const parsePrompt = `You are a job opportunity parser. Extract structured information from the following job input.
-
-Input: ${rawInput}
-Sent by: ${sentBy || "unknown"}
-Context: ${senderContext || "none provided"}
-
-Respond with ONLY a JSON object (no markdown, no explanation) containing:
-{
-  "company": "company name",
-  "role": "job title",
-  "actionType": "apply" | "connect" | "refer",
-  "contactPerson": "name if mentioned, or null",
-  "sourcePlatform": "linkedin" | "twitter" | "job_site" | "text"
-}`;
-
-    const parseResponse = await ai.chat.completions.create({
-      model: AI_MODEL,
-      max_tokens: 500,
-      messages: [{ role: "user", content: parsePrompt }],
-    });
-
-    let parsed: {
-      company: string;
-      role: string;
-      actionType: string;
-      contactPerson: string | null;
-      sourcePlatform: string;
-    };
-
-    try {
-      const text = parseResponse.choices[0]?.message?.content ?? "{}";
-      const jsonMatch = text.match(/\{[\s\S]*\}/);
-      parsed = JSON.parse(jsonMatch ? jsonMatch[0] : text);
-    } catch {
-      parsed = {
-        company: "Unknown Company",
-        role: "Unknown Role",
-        actionType: "apply",
-        contactPerson: null,
-        sourcePlatform: "text",
-      };
-    }
+    const parsed = preParsed ?? (await parseJobContent(ai, rawInput, sentBy, senderContext));
 
     const generatePrompt = `You are helping an ADHD job seeker activate a job opportunity. Write a warm, personalized outreach kit.
 
@@ -155,7 +283,7 @@ Start writing the email immediately with "Subject:".`;
     }
 
     const resumeTodoPrompt = `Given this job: ${parsed.role} at ${parsed.company}
-Write a concise resume todo list (3-4 bullet points, what to update/highlight). Be specific. Return only the bullet points, no intro.`;
+Write a concise resume todo list (3-4 bullet points starting with •, what to update/highlight). Be specific. Return only the bullet points, no intro text.`;
 
     const resumeResponse = await ai.chat.completions.create({
       model: AI_MODEL,
@@ -170,6 +298,8 @@ Write a concise resume todo list (3-4 bullet points, what to update/highlight). 
     const referralAsk =
       parsed.actionType === "refer" && parsed.contactPerson
         ? `Hey ${parsed.contactPerson}, I saw this ${parsed.role} role at ${parsed.company} and I'm really interested. Would you be up for a quick referral? I'll send you my resume and a note you can forward to the hiring team.`
+        : parsed.actionType === "refer"
+        ? `Hi, I saw this ${parsed.role} role at ${parsed.company} and I'm really interested. Would you be up for a quick referral? I'll send over my resume and a short note.`
         : null;
 
     const followUpDate = new Date();
@@ -204,26 +334,7 @@ Write a concise resume todo list (3-4 bullet points, what to update/highlight). 
       })
       .returning();
 
-    sendEvent({
-      job: {
-        id: job.id,
-        createdAt: job.createdAt,
-        rawInput: job.rawInput,
-        sourcePlatform: job.sourcePlatform,
-        sentBy: job.sentBy,
-        senderContext: job.senderContext,
-        company: job.company,
-        role: job.role,
-        actionType: job.actionType,
-        contactPerson: job.contactPerson,
-        coldOutreach: job.coldOutreach,
-        referralAsk: job.referralAsk,
-        resumeTodo: job.resumeTodo,
-        followUpDate: job.followUpDate,
-        status: job.status,
-      },
-    });
-
+    sendEvent({ job: jobRow(job) });
     res.write("data: [DONE]\n\n");
     res.end();
   } catch (err) {
@@ -246,26 +357,18 @@ router.get("/jobs", async (req: Request, res: Response) => {
       .where(eq(jobsTable.sessionId, session.id))
       .orderBy(jobsTable.createdAt);
 
-    res.json(
-      jobs.map((job) => ({
-        id: job.id,
-        createdAt: job.createdAt,
-        rawInput: job.rawInput,
-        sourcePlatform: job.sourcePlatform,
-        sentBy: job.sentBy,
-        senderContext: job.senderContext,
-        company: job.company,
-        role: job.role,
-        actionType: job.actionType,
-        contactPerson: job.contactPerson,
-        coldOutreach: job.coldOutreach,
-        referralAsk: job.referralAsk,
-        resumeTodo: job.resumeTodo,
-        followUpDate: job.followUpDate,
-        status: job.status,
-      }))
-    );
-  } catch (err) {
+    if (jobs.length === 0) {
+      const demoJobs = await db
+        .select()
+        .from(jobsTable)
+        .where(eq(jobsTable.sessionId, DEMO_SESSION_ID))
+        .orderBy(jobsTable.createdAt);
+      res.json(demoJobs.map(jobRow));
+      return;
+    }
+
+    res.json(jobs.map(jobRow));
+  } catch {
     res.status(500).json({ error: "Failed to list jobs" });
   }
 });
@@ -275,36 +378,27 @@ router.get("/jobs/:id", async (req: Request, res: Response) => {
     const session = await getOrCreateSession(req, res);
     const { id } = req.params;
 
-    const rows = await db
+    let rows = await db
       .select()
       .from(jobsTable)
       .where(and(eq(jobsTable.id, id), eq(jobsTable.sessionId, session.id)))
       .limit(1);
 
     if (rows.length === 0) {
+      rows = await db
+        .select()
+        .from(jobsTable)
+        .where(and(eq(jobsTable.id, id), eq(jobsTable.sessionId, DEMO_SESSION_ID)))
+        .limit(1);
+    }
+
+    if (rows.length === 0) {
       res.status(404).json({ error: "Job not found" });
       return;
     }
 
-    const job = rows[0];
-    res.json({
-      id: job.id,
-      createdAt: job.createdAt,
-      rawInput: job.rawInput,
-      sourcePlatform: job.sourcePlatform,
-      sentBy: job.sentBy,
-      senderContext: job.senderContext,
-      company: job.company,
-      role: job.role,
-      actionType: job.actionType,
-      contactPerson: job.contactPerson,
-      coldOutreach: job.coldOutreach,
-      referralAsk: job.referralAsk,
-      resumeTodo: job.resumeTodo,
-      followUpDate: job.followUpDate,
-      status: job.status,
-    });
-  } catch (err) {
+    res.json(jobRow(rows[0]));
+  } catch {
     res.status(500).json({ error: "Failed to get job" });
   }
 });
@@ -341,24 +435,8 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
       .where(and(eq(jobsTable.id, id), eq(jobsTable.sessionId, session.id)))
       .returning();
 
-    res.json({
-      id: updated.id,
-      createdAt: updated.createdAt,
-      rawInput: updated.rawInput,
-      sourcePlatform: updated.sourcePlatform,
-      sentBy: updated.sentBy,
-      senderContext: updated.senderContext,
-      company: updated.company,
-      role: updated.role,
-      actionType: updated.actionType,
-      contactPerson: updated.contactPerson,
-      coldOutreach: updated.coldOutreach,
-      referralAsk: updated.referralAsk,
-      resumeTodo: updated.resumeTodo,
-      followUpDate: updated.followUpDate,
-      status: updated.status,
-    });
-  } catch (err) {
+    res.json(jobRow(updated));
+  } catch {
     res.status(500).json({ error: "Failed to update job" });
   }
 });

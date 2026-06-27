@@ -25,6 +25,3 @@ channel = "stable-25_05"
 [userenv]
 
 [userenv.shared]
-Z_AI_API_KEY = "5265af42b7ea49189e0cf3a26e848eac.gi628k3AGOY1NbNX"
-DODO_PRODUCT_ID = "pdt_0NhwolmzRMJGjgSVFe1rZ"
-VITE_DODO_PRODUCT_ID = "pdt_0NhwolmzRMJGjgSVFe1rZ"
