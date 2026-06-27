@@ -12,5 +12,8 @@ export interface BoardStats {
   applied: number;
   following_up: number;
   done: number;
+  passed?: number;
   total: number;
+  applicationsThisMonth: number;
+  outreachThisMonth: number;
 }

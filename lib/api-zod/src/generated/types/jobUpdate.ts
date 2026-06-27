@@ -5,6 +5,7 @@
  * Nudge API — job opportunity activation kit
  * OpenAPI spec version: 0.1.0
  */
+import type { JobUpdateReferralStatus } from './jobUpdateReferralStatus';
 import type { JobUpdateStatus } from './jobUpdateStatus';
 
 export interface JobUpdate {
@@ -15,5 +16,7 @@ export interface JobUpdate {
   role?: string | null;
   /** @nullable */
   resumeTodo?: string | null;
+  /** @nullable */
+  referralStatus?: JobUpdateReferralStatus;
   isPublic?: boolean;
 }

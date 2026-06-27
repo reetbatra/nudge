@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { JobActionType } from './jobActionType';
+import type { JobReferralStatus } from './jobReferralStatus';
 import type { JobSourcePlatform } from './jobSourcePlatform';
 import type { JobStatus } from './jobStatus';
 
@@ -35,6 +36,13 @@ export interface Job {
   /** @nullable */
   emailSentAt?: Date | null;
   status: JobStatus;
+  /** @nullable */
+  referralStatus?: JobReferralStatus;
+  isArchived?: boolean;
+  /** @nullable */
+  archiveReason?: string | null;
+  /** @nullable */
+  archiveNote?: string | null;
   isDemo?: boolean;
   isPublic?: boolean;
 }

@@ -72,6 +72,56 @@ paths:
                 items:
                   $ref: "#/components/schemas/Job"
 
+  /jobs/todays-nudge:
+    get:
+      operationId: getTodaysNudge
+      tags: [jobs]
+      summary: Get the single job prioritized for today's action
+      responses:
+        "200":
+          description: Today's job or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: No jobs need action today
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /jobs/{id}/pass:
+    post:
+      operationId: passJob
+      tags: [jobs]
+      summary: Archive a job with a polite decline note
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PassJobInput"
+      responses:
+        "200":
+          description: Job archived with decline draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
   /jobs/fetch-url:
     post:
       operationId: fetchUrl
@@ -176,7 +226,7 @@ paths:
     get:
       operationId: getBoardStats
       tags: [jobs]
-      summary: Board statistics grouped by status column
+      summary: Board statistics grouped by status column plus win counters
       responses:
         "200":
           description: Stats
@@ -335,7 +385,16 @@ components:
           format: date-time
         status:
           type: string
-          enum: [new, in_progress, applied, following_up, done]
+          enum: [new, in_progress, applied, following_up, done, passed]
+        referralStatus:
+          type: ["string", "null"]
+          enum: [requested, submitted, no_response, null]
+        isArchived:
+          type: boolean
+        archiveReason:
+          type: ["string", "null"]
+        archiveNote:
+          type: ["string", "null"]
         isDemo:
           type: boolean
         isPublic:
@@ -417,19 +476,33 @@ components:
       properties:
         status:
           type: string
-          enum: [new, in_progress, applied, following_up, done]
+          enum: [new, in_progress, applied, following_up, done, passed]
         company:
           type: ["string", "null"]
         role:
           type: ["string", "null"]
         resumeTodo:
           type: ["string", "null"]
+        referralStatus:
+          type: ["string", "null"]
+          enum: [requested, submitted, no_response, null]
         isPublic:
           type: boolean
 
+    PassJobInput:
+      type: object
+      required: [sentBy]
+      properties:
+        sentBy:
+          type: string
+          description: Name of the friend who sent the job
+        message:
+          type: ["string", "null"]
+          description: Optional custom decline message
+
     BoardStats:
       type: object
-      required: [new, in_progress, applied, following_up, done, total]
+      required: [new, in_progress, applied, following_up, done, total, applicationsThisMonth, outreachThisMonth]
       properties:
         new:
           type: integer
@@ -441,7 +514,13 @@ components:
           type: integer
         done:
           type: integer
+        passed:
+          type: integer
         total:
+          type: integer
+        applicationsThisMonth:
+          type: integer
+        outreachThisMonth:
           type: integer
 
     SessionPatchInput:

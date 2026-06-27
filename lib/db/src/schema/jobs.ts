@@ -21,6 +21,10 @@ export const jobsTable = pgTable("jobs", {
   followUpEmail: text("follow_up_email"),
   emailSentAt: timestamp("email_sent_at"),
   status: text("status").notNull().default("new"),
+  referralStatus: text("referral_status"),
+  isArchived: boolean("is_archived").notNull().default(false),
+  archiveReason: text("archive_reason"),
+  archiveNote: text("archive_note"),
   isDemo: boolean("is_demo").notNull().default(false),
   isPublic: boolean("is_public").notNull().default(false),
 });

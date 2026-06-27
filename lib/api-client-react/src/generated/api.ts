@@ -29,6 +29,7 @@ import type {
   ParseImageInput,
   ParseInput,
   ParsedJob,
+  PassJobInput,
   Session,
   SessionPatchInput,
   SubscriptionInput,
@@ -364,6 +365,154 @@ export function useListJobs<TData = Awaited<ReturnType<typeof listJobs>>, TError
 
 
 
+export const getGetTodaysNudgeUrl = () => {
+
+
+
+
+  return `/api/jobs/todays-nudge`
+}
+
+/**
+ * @summary Get the single job prioritized for today's action
+ */
+export const getTodaysNudge = async ( options?: RequestInit): Promise<Job> => {
+
+  return customFetch<Job>(getGetTodaysNudgeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTodaysNudgeQueryKey = () => {
+    return [
+    `/api/jobs/todays-nudge`
+    ] as const;
+    }
+
+
+export const getGetTodaysNudgeQueryOptions = <TData = Awaited<ReturnType<typeof getTodaysNudge>>, TError = ErrorType<ApiError>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTodaysNudge>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTodaysNudgeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTodaysNudge>>> = ({ signal }) => getTodaysNudge({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTodaysNudge>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTodaysNudgeQueryResult = NonNullable<Awaited<ReturnType<typeof getTodaysNudge>>>
+export type GetTodaysNudgeQueryError = ErrorType<ApiError>
+
+
+/**
+ * @summary Get the single job prioritized for today's action
+ */
+
+export function useGetTodaysNudge<TData = Awaited<ReturnType<typeof getTodaysNudge>>, TError = ErrorType<ApiError>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTodaysNudge>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTodaysNudgeQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPassJobUrl = (id: string,) => {
+
+
+
+
+  return `/api/jobs/${id}/pass`
+}
+
+/**
+ * @summary Archive a job with a polite decline note
+ */
+export const passJob = async (id: string,
+    passJobInput: PassJobInput, options?: RequestInit): Promise<Job> => {
+
+  return customFetch<Job>(getPassJobUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(passJobInput)
+  }
+);}
+
+
+
+
+export const getPassJobMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof passJob>>, TError,{id: string;data: BodyType<PassJobInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof passJob>>, TError,{id: string;data: BodyType<PassJobInput>}, TContext> => {
+
+const mutationKey = ['passJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof passJob>>, {id: string;data: BodyType<PassJobInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  passJob(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PassJobMutationResult = NonNullable<Awaited<ReturnType<typeof passJob>>>
+    export type PassJobMutationBody = BodyType<PassJobInput>
+    export type PassJobMutationError = ErrorType<ApiError>
+
+    /**
+ * @summary Archive a job with a polite decline note
+ */
+export const usePassJob = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof passJob>>, TError,{id: string;data: BodyType<PassJobInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof passJob>>,
+        TError,
+        {id: string;data: BodyType<PassJobInput>},
+        TContext
+      > => {
+      return useMutation(getPassJobMutationOptions(options));
+    }
+
 export const getFetchUrlUrl = () => {
 
 
@@ -653,7 +802,7 @@ export const getGetBoardStatsUrl = () => {
 }
 
 /**
- * @summary Board statistics grouped by status column
+ * @summary Board statistics grouped by status column plus win counters
  */
 export const getBoardStats = async ( options?: RequestInit): Promise<BoardStats> => {
 
@@ -700,7 +849,7 @@ export type GetBoardStatsQueryError = ErrorType<unknown>
 
 
 /**
- * @summary Board statistics grouped by status column
+ * @summary Board statistics grouped by status column plus win counters
  */
 
 export function useGetBoardStats<TData = Awaited<ReturnType<typeof getBoardStats>>, TError = ErrorType<unknown>>(

@@ -17,6 +17,7 @@ export function Header() {
 
   const navItems = [
     { href: "/", label: "Dump" },
+    { href: "/today", label: "Today" },
     { href: "/board", label: "Board" },
     { href: "/paywall", label: "Subscription" },
   ];

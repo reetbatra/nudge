@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useListJobs,
@@ -7,6 +8,7 @@ import {
   getGetBoardStatsQueryKey,
   JobStatus,
   Job,
+  JobUpdate,
 } from "@workspace/api-client-react";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,7 +20,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Building2, ArrowRight } from "lucide-react";
+import { toast } from "@/hooks/use-toast";
+import {
+  Building2,
+  ArrowRight,
+  Trophy,
+  MessageSquare,
+  Send,
+  CircleDot,
+  CheckCircle2,
+  XCircle,
+} from "lucide-react";
 
 const COLUMNS: { id: JobStatus; label: string }[] = [
   { id: "new", label: "New" },
@@ -28,6 +40,24 @@ const COLUMNS: { id: JobStatus; label: string }[] = [
   { id: "done", label: "Done" },
 ];
 
+const REFERRAL_CYCLE: Record<string, string> = {
+  requested: "submitted",
+  submitted: "no_response",
+  no_response: "requested",
+};
+
+const REFERRAL_LABELS: Record<string, string> = {
+  requested: "Referral Requested",
+  submitted: "Referral Submitted",
+  no_response: "No Response",
+};
+
+const REFERRAL_ICONS: Record<string, React.ReactNode> = {
+  requested: <CircleDot className="w-3 h-3" />,
+  submitted: <CheckCircle2 className="w-3 h-3" />,
+  no_response: <XCircle className="w-3 h-3" />,
+};
+
 export default function Board() {
   const queryClient = useQueryClient();
   const { data: jobs = [] } = useListJobs();
@@ -35,20 +65,42 @@ export default function Board() {
   const updateJob = useUpdateJob();
 
   const handleStatusChange = (jobId: string, newStatus: JobStatus) => {
-    queryClient.setQueryData(getListJobsQueryKey(), (old: Job[] | undefined) => {
-      if (!old) return old;
-      return old.map((j) => (j.id === jobId ? { ...j, status: newStatus } : j));
-    });
+    queryClient.setQueryData(
+      getListJobsQueryKey(),
+      (old: Job[] | undefined) => {
+        if (!old) return old;
+        return old.map((j) =>
+          j.id === jobId ? { ...j, status: newStatus } : j
+        );
+      }
+    );
 
     updateJob.mutate(
       { id: jobId, data: { status: newStatus } },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
-          queryClient.invalidateQueries({ queryKey: getGetBoardStatsQueryKey() });
+          queryClient.invalidateQueries({
+            queryKey: getGetBoardStatsQueryKey(),
+          });
         },
         onError: () => {
           queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+        },
+      }
+    );
+  };
+
+  const handleReferralClick = (job: Job) => {
+    const current = job.referralStatus || "requested";
+    const next = REFERRAL_CYCLE[current] || "requested";
+
+    updateJob.mutate(
+      { id: job.id, data: { referralStatus: next as JobUpdate["referralStatus"] } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+          toast({ title: `Referral: ${REFERRAL_LABELS[next]}` });
         },
       }
     );
@@ -64,13 +116,36 @@ export default function Board() {
 
   return (
     <div className="p-6 h-[calc(100vh-4rem)] flex flex-col">
-      <div className="mb-8 flex items-center justify-between">
+      {/* Header with win counters */}
+      <div className="mb-6 flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-foreground">Activation Board</h1>
-          <p className="text-muted-foreground mt-1">Track your job applications and follow-ups.</p>
+          <h1 className="text-3xl font-serif font-bold text-foreground">
+            Activation Board
+          </h1>
+          <p className="text-muted-foreground mt-1">
+            Track your job applications and follow-ups.
+          </p>
         </div>
-        <div className="text-sm font-medium text-muted-foreground">
-          Total tracked: <span className="text-foreground">{stats?.total || jobs.length || 0}</span>
+
+        {/* Win counters */}
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-green-50 border border-green-200">
+            <Send className="w-4 h-4 text-green-600" />
+            <span className="text-sm font-semibold text-green-800">
+              {stats?.applicationsThisMonth ?? 0} applied
+            </span>
+            <span className="text-xs text-green-600">this month</span>
+          </div>
+          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-50 border border-blue-200">
+            <MessageSquare className="w-4 h-4 text-blue-600" />
+            <span className="text-sm font-semibold text-blue-800">
+              {stats?.outreachThisMonth ?? 0} outreach
+            </span>
+            <span className="text-xs text-blue-600">this month</span>
+          </div>
+          <div className="text-sm font-medium text-muted-foreground">
+            Total: <span className="text-foreground">{stats?.total ?? jobs.length ?? 0}</span>
+          </div>
         </div>
       </div>
 
@@ -95,12 +170,37 @@ export default function Board() {
                 >
                   <CardHeader className="p-4 pb-2">
                     <div className="flex justify-between items-start gap-2 mb-2">
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] uppercase bg-primary/5 text-primary border-primary/20"
-                      >
-                        {job.actionType}
-                      </Badge>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] uppercase bg-primary/5 text-primary border-primary/20"
+                        >
+                          {job.actionType}
+                        </Badge>
+                        {job.referralAsk && job.referralStatus && (
+                          <button
+                            onClick={() => handleReferralClick(job)}
+                            className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer"
+                            title="Click to cycle referral status"
+                          >
+                            {REFERRAL_ICONS[job.referralStatus]}
+                            {REFERRAL_LABELS[job.referralStatus]?.replace(
+                              "Referral ",
+                              ""
+                            )}
+                          </button>
+                        )}
+                        {job.referralAsk && !job.referralStatus && (
+                          <button
+                            onClick={() => handleReferralClick(job)}
+                            className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer"
+                            title="Click to set referral status"
+                          >
+                            <CircleDot className="w-3 h-3" />
+                            Set status
+                          </button>
+                        )}
+                      </div>
                       <Link
                         href={`/kit/${job.id}`}
                         className="text-muted-foreground hover:text-primary transition-colors"
@@ -108,7 +208,9 @@ export default function Board() {
                         <ArrowRight className="w-4 h-4" />
                       </Link>
                     </div>
-                    <CardTitle className="text-base font-serif leading-tight">{job.role}</CardTitle>
+                    <CardTitle className="text-base font-serif leading-tight">
+                      {job.role}
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="p-4 pt-0">
                     <div className="flex items-center text-sm text-muted-foreground mb-4">
@@ -117,7 +219,9 @@ export default function Board() {
                     </div>
                     <Select
                       value={job.status}
-                      onValueChange={(val) => handleStatusChange(job.id, val as JobStatus)}
+                      onValueChange={(val) =>
+                        handleStatusChange(job.id, val as JobStatus)
+                      }
                     >
                       <SelectTrigger className="h-8 text-xs bg-muted/50 border-none">
                         <SelectValue />

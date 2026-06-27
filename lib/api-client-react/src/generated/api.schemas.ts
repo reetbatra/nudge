@@ -56,6 +56,19 @@ export const JobStatus = {
   applied: 'applied',
   following_up: 'following_up',
   done: 'done',
+  passed: 'passed',
+} as const;
+
+/**
+ * @nullable
+ */
+export type JobReferralStatus = typeof JobReferralStatus[keyof typeof JobReferralStatus] | null;
+
+
+export const JobReferralStatus = {
+  requested: 'requested',
+  submitted: 'submitted',
+  no_response: 'no_response',
 } as const;
 
 export interface Job {
@@ -84,6 +97,13 @@ export interface Job {
   /** @nullable */
   emailSentAt?: string | null;
   status: JobStatus;
+  /** @nullable */
+  referralStatus?: JobReferralStatus;
+  isArchived?: boolean;
+  /** @nullable */
+  archiveReason?: string | null;
+  /** @nullable */
+  archiveNote?: string | null;
   isDemo?: boolean;
   isPublic?: boolean;
 }
@@ -162,6 +182,19 @@ export const JobUpdateStatus = {
   applied: 'applied',
   following_up: 'following_up',
   done: 'done',
+  passed: 'passed',
+} as const;
+
+/**
+ * @nullable
+ */
+export type JobUpdateReferralStatus = typeof JobUpdateReferralStatus[keyof typeof JobUpdateReferralStatus] | null;
+
+
+export const JobUpdateReferralStatus = {
+  requested: 'requested',
+  submitted: 'submitted',
+  no_response: 'no_response',
 } as const;
 
 export interface JobUpdate {
@@ -172,7 +205,19 @@ export interface JobUpdate {
   role?: string | null;
   /** @nullable */
   resumeTodo?: string | null;
+  /** @nullable */
+  referralStatus?: JobUpdateReferralStatus;
   isPublic?: boolean;
+}
+
+export interface PassJobInput {
+  /** Name of the friend who sent the job */
+  sentBy: string;
+  /**
+     * Optional custom decline message
+     * @nullable
+     */
+  message?: string | null;
 }
 
 export interface BoardStats {
@@ -181,7 +226,10 @@ export interface BoardStats {
   applied: number;
   following_up: number;
   done: number;
+  passed?: number;
   total: number;
+  applicationsThisMonth: number;
+  outreachThisMonth: number;
 }
 
 export interface SessionPatchInput {

@@ -15,4 +15,5 @@ export const JobStatus = {
   applied: 'applied',
   following_up: 'following_up',
   done: 'done',
+  passed: 'passed',
 } as const;

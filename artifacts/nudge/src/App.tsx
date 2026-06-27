@@ -28,6 +28,7 @@ import Loading from "@/pages/Loading";
 import Kit from "@/pages/Kit";
 import SharedKit from "@/pages/SharedKit";
 import Board from "@/pages/Board";
+import Today from "@/pages/Today";
 import Paywall from "@/pages/Paywall";
 import NotFound from "@/pages/not-found";
 
@@ -157,6 +158,7 @@ function Router() {
           <Route path="/kit/:id" component={Kit} />
           <Route path="/share/kit/:id" component={SharedKit} />
           <Route path="/board" component={Board} />
+          <Route path="/today" component={Today} />
           <Route path="/paywall" component={Paywall} />
           <Route path="/sign-in/*?" component={SignInPage} />
           <Route path="/sign-up/*?" component={SignUpPage} />

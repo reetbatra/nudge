@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useGetJob, useUpdateJob, getGetJobQueryKey, getListJobsQueryKey } from "@workspace/api-client-react";
+import { useGetJob, useUpdateJob, usePassJob, getGetJobQueryKey, getListJobsQueryKey, JobUpdate } from "@workspace/api-client-react";
 import { useLocation, useParams } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,8 +8,20 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
-import { Copy, ArrowRight, Briefcase, FileText, Users, CheckCheck, Pencil, Check, Share2, Clock, Mail } from "lucide-react";
+import { Copy, ArrowRight, Briefcase, FileText, Users, CheckCheck, Pencil, Check, Share2, Clock, Mail, X, CircleDot, CheckCircle2, XCircle } from "lucide-react";
 import { format } from "date-fns";
+
+const REFERRAL_CYCLE: Record<string, string> = {
+  requested: "submitted",
+  submitted: "no_response",
+  no_response: "requested",
+};
+
+const REFERRAL_LABELS: Record<string, string> = {
+  requested: "Referral Requested",
+  submitted: "Referral Submitted",
+  no_response: "No Response",
+};
 
 function ResumeTodoChecklist({
   text,
@@ -95,6 +107,8 @@ export default function Kit() {
   const [isTyping, setIsTyping] = useState(false);
   const [isEditingTodo, setIsEditingTodo] = useState(false);
   const [todoEditText, setTodoEditText] = useState("");
+  const [showPass, setShowPass] = useState(false);
+  const [passMessage, setPassMessage] = useState("");
   const animatedJobId = useRef<string | null>(null);
 
   useEffect(() => {
@@ -201,6 +215,41 @@ export default function Kit() {
     setIsEditingTodo(false);
   };
 
+  const passJob = usePassJob();
+
+  const handlePass = () => {
+    const friendName = job.sentBy || "there";
+    const defaultMessage =
+      passMessage ||
+      `Hey ${friendName}, thanks so much for sending this my way! I took a close look and while it's a solid opportunity, it's not quite the right fit for what I'm targeting right now. Really appreciate you keeping me in mind — means a lot!`;
+
+    passJob.mutate(
+      { id: job.id, data: { sentBy: friendName, message: defaultMessage } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(job.id) });
+          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+          toast({ title: "Passed on this one", description: "Card archived. No guilt needed." });
+          navigate("/board");
+        },
+      }
+    );
+  };
+
+  const handleReferralClick = () => {
+    const current = job.referralStatus || "requested";
+    const next = REFERRAL_CYCLE[current] || "requested";
+    updateJob.mutate(
+      { id: job.id, data: { referralStatus: next as JobUpdate["referralStatus"] } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(job.id) });
+          toast({ title: `Referral: ${REFERRAL_LABELS[next]}` });
+        },
+      }
+    );
+  };
+
   const actionLabel: Record<string, string> = {
     apply: "Apply",
     connect: "Connect",
@@ -262,6 +311,15 @@ export default function Kit() {
             <Share2 className="w-4 h-4" />
             {job.isPublic ? "Copy Share Link" : "Share Kit"}
           </Button>
+          <Button
+            variant="outline"
+            onClick={() => setShowPass(true)}
+            disabled={passJob.isPending || job.isArchived}
+            className="gap-2 border-destructive/30 text-destructive hover:bg-destructive/5"
+          >
+            <X className="w-4 h-4" />
+            Not for Me
+          </Button>
         </div>
       </div>
 
@@ -298,6 +356,24 @@ export default function Kit() {
               <CardTitle className="font-serif text-xl flex items-center gap-2">
                 <Users className="w-5 h-5 text-blue-500" />
                 Referral Ask
+                {job.referralStatus && (
+                  <button
+                    onClick={handleReferralClick}
+                    className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer"
+                    title="Click to cycle status"
+                  >
+                    {REFERRAL_LABELS[job.referralStatus]}
+                  </button>
+                )}
+                {!job.referralStatus && (
+                  <button
+                    onClick={handleReferralClick}
+                    className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer"
+                    title="Click to set status"
+                  >
+                    Set status
+                  </button>
+                )}
               </CardTitle>
               <Button
                 variant="outline"
@@ -385,6 +461,49 @@ export default function Kit() {
           </span>
         </div>
       </div>
+
+      {/* Pass Dialog */}
+      {showPass && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-background rounded-xl shadow-2xl max-w-lg w-full p-6 border border-border">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-serif font-bold text-foreground">
+                Pass on this one?
+              </h3>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowPass(false)}
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+            <p className="text-sm text-muted-foreground mb-4">
+              That's okay! Here is a draft decline message you can customize before sending to {job.sentBy || "your friend"}:
+            </p>
+            <Textarea
+              value={passMessage}
+              onChange={(e) => setPassMessage(e.target.value)}
+              placeholder="Hey [friend], thanks so much for sending this my way..."
+              className="min-h-[120px] mb-6 text-sm"
+            />
+            <div className="flex items-center justify-end gap-3">
+              <Button variant="outline" onClick={() => setShowPass(false)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={handlePass}
+                disabled={passJob.isPending}
+                variant="outline"
+                className="border-destructive/30 text-destructive hover:bg-destructive/5"
+              >
+                <X className="w-4 h-4 mr-2" />
+                {passJob.isPending ? "Archiving..." : "Yes, pass on this"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

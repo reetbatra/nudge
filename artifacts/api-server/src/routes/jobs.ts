@@ -82,7 +82,13 @@ function jobRow(job: typeof jobsTable.$inferSelect) {
     referralAsk: job.referralAsk,
     resumeTodo: job.resumeTodo,
     followUpDate: job.followUpDate,
+    followUpEmail: job.followUpEmail,
+    emailSentAt: job.emailSentAt,
     status: job.status,
+    referralStatus: job.referralStatus,
+    isArchived: job.isArchived,
+    archiveReason: job.archiveReason,
+    archiveNote: job.archiveNote,
     isDemo: job.isDemo,
     isPublic: job.isPublic,
   };
@@ -347,10 +353,14 @@ router.get("/jobs/stats", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
 
+    const startOfMonth = new Date();
+    startOfMonth.setDate(1);
+    startOfMonth.setHours(0, 0, 0, 0);
+
     let rows = await db
       .select({ status: jobsTable.status, count: sql<number>`count(*)::int` })
       .from(jobsTable)
-      .where(eq(jobsTable.sessionId, session.id))
+      .where(and(eq(jobsTable.sessionId, session.id), eq(jobsTable.isArchived, false)))
       .groupBy(jobsTable.status);
 
     const total = rows.reduce((acc, r) => acc + r.count, 0);
@@ -359,7 +369,7 @@ router.get("/jobs/stats", async (req: Request, res: Response) => {
       rows = await db
         .select({ status: jobsTable.status, count: sql<number>`count(*)::int` })
         .from(jobsTable)
-        .where(eq(jobsTable.sessionId, DEMO_SESSION_ID))
+        .where(and(eq(jobsTable.sessionId, DEMO_SESSION_ID), eq(jobsTable.isArchived, false)))
         .groupBy(jobsTable.status);
     }
 
@@ -369,6 +379,7 @@ router.get("/jobs/stats", async (req: Request, res: Response) => {
       applied: 0,
       following_up: 0,
       done: 0,
+      passed: 0,
     };
     let finalTotal = 0;
 
@@ -379,7 +390,37 @@ router.get("/jobs/stats", async (req: Request, res: Response) => {
       }
     }
 
-    res.json({ ...stats, total: finalTotal });
+    // Win counters — this month
+    const monthApps = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(jobsTable)
+      .where(
+        and(
+          eq(jobsTable.sessionId, session.id),
+          eq(jobsTable.status, "applied"),
+          sql`${jobsTable.createdAt} >= ${startOfMonth}`,
+        ),
+      )
+      .then((r) => r[0]?.count ?? 0);
+
+    const monthOutreach = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(jobsTable)
+      .where(
+        and(
+          eq(jobsTable.sessionId, session.id),
+          sql`${jobsTable.coldOutreach} IS NOT NULL AND ${jobsTable.coldOutreach} <> ''`,
+          sql`${jobsTable.createdAt} >= ${startOfMonth}`,
+        ),
+      )
+      .then((r) => r[0]?.count ?? 0);
+
+    res.json({
+      ...stats,
+      total: finalTotal,
+      applicationsThisMonth: monthApps,
+      outreachThisMonth: monthOutreach,
+    });
   } catch {
     res.status(500).json({ error: "Failed to get board stats" });
   }
@@ -560,14 +601,14 @@ router.get("/jobs", async (req: Request, res: Response) => {
     const jobs = await db
       .select()
       .from(jobsTable)
-      .where(eq(jobsTable.sessionId, session.id))
+      .where(and(eq(jobsTable.sessionId, session.id), eq(jobsTable.isArchived, false)))
       .orderBy(jobsTable.createdAt);
 
     if (jobs.length === 0) {
       const demoJobs = await db
         .select()
         .from(jobsTable)
-        .where(eq(jobsTable.sessionId, DEMO_SESSION_ID))
+        .where(and(eq(jobsTable.sessionId, DEMO_SESSION_ID), eq(jobsTable.isArchived, false)))
         .orderBy(jobsTable.createdAt);
 
       if (demoJobs.length === 0) {
@@ -611,6 +652,79 @@ router.get("/jobs", async (req: Request, res: Response) => {
   }
 });
 
+router.get("/jobs/todays-nudge", async (req: Request, res: Response) => {
+  try {
+    const session = await getOrCreateSession(req, res);
+
+    const rows = await db
+      .select()
+      .from(jobsTable)
+      .where(
+        and(
+          eq(jobsTable.sessionId, session.id),
+          eq(jobsTable.isArchived, false),
+          eq(jobsTable.status, "new"),
+        ),
+      )
+      .orderBy(jobsTable.createdAt);
+
+    if (rows.length === 0) {
+      res.status(404).json({ error: "No jobs need action today. Great work!" });
+      return;
+    }
+
+    // Priority: oldest first, then friend-sent (has sentBy) before self-added
+    const prioritized = [...rows].sort((a, b) => {
+      const aHasFriend = a.sentBy ? 1 : 0;
+      const bHasFriend = b.sentBy ? 1 : 0;
+      if (aHasFriend !== bHasFriend) return bHasFriend - aHasFriend;
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    });
+
+    res.json(jobRow(prioritized[0]));
+  } catch {
+    res.status(500).json({ error: "Failed to get today's nudge" });
+  }
+});
+
+router.post("/jobs/:id/pass", async (req: Request, res: Response) => {
+  try {
+    const session = await getOrCreateSession(req, res);
+    const id = String(req.params["id"]);
+    const { sentBy, message } = req.body as { sentBy?: string; message?: string };
+
+    const existing = await db
+      .select()
+      .from(jobsTable)
+      .where(and(eq(jobsTable.id, id), eq(jobsTable.sessionId, session.id)))
+      .limit(1);
+
+    if (existing.length === 0) {
+      res.status(404).json({ error: "Job not found" });
+      return;
+    }
+
+    const friendName = sentBy || existing[0].sentBy || "there";
+    const declineText = message ||
+      `Hey ${friendName}, thanks so much for sending this my way! I took a close look and while it's a solid opportunity, it's not quite the right fit for what I'm targeting right now. Really appreciate you keeping me in mind — means a lot!`;
+
+    const [updated] = await db
+      .update(jobsTable)
+      .set({
+        isArchived: true,
+        status: "passed",
+        archiveReason: "not_a_fit",
+        archiveNote: declineText,
+      })
+      .where(and(eq(jobsTable.id, id), eq(jobsTable.sessionId, session.id)))
+      .returning();
+
+    res.json(jobRow(updated));
+  } catch {
+    res.status(500).json({ error: "Failed to pass on job" });
+  }
+});
+
 router.get("/jobs/:id", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
@@ -645,11 +759,12 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
     const id = String(req.params["id"]);
-    const { status, company, role, resumeTodo, isPublic } = req.body as {
+    const { status, company, role, resumeTodo, referralStatus, isPublic } = req.body as {
       status?: string;
       company?: string;
       role?: string;
       resumeTodo?: string;
+      referralStatus?: string;
       isPublic?: boolean;
     };
 
@@ -664,11 +779,12 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
       return;
     }
 
-    const updates: Partial<{ status: string; company: string; role: string; resumeTodo: string; isPublic: boolean }> = {};
+    const updates: Partial<{ status: string; company: string; role: string; resumeTodo: string; referralStatus: string; isPublic: boolean }> = {};
     if (status) updates.status = status;
     if (company) updates.company = company;
     if (role) updates.role = role;
     if (resumeTodo !== undefined) updates.resumeTodo = resumeTodo;
+    if (referralStatus !== undefined) updates.referralStatus = referralStatus;
     if (typeof isPublic === "boolean") updates.isPublic = isPublic;
 
     const [updated] = await db
