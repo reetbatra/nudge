@@ -1,0 +1,525 @@
+# Nudge — PRD, System Design & Build Plan
+### Hackathon build: Replit + Dodo Payments
+
+---
+
+## 1. Problem Statement
+
+Job opportunities arrive in chaos: a WhatsApp forward, a tweet your friend tagged you in, a LinkedIn post, a "you should talk to this person" in a coffee chat. They arrive from people who care about you and took effort to send. Then they sit. The activation energy to act is too high, the context switches are too many, and the guilt of not acting compounds until you stop opening the apps where the opportunities live.
+
+Existing tools (Notion trackers, job boards, spreadsheets) solve the wrong problem. They track. They don't reduce the cost of starting. You don't need another list. You need the hard part already done before you open the thing.
+
+**The one-line problem:**
+Friends send opportunities. Job seekers, especially those with ADHD, cannot convert them into action.
+
+**The one-line product:**
+Paste anything your friend sent. Get everything you need to act on it, today.
+
+---
+
+## 2. User Persona
+
+**Primary: Reet and everyone like her**
+- Actively job searching, 3-9 months in
+- Has a network that actively sends opportunities (friends, ex-colleagues, Twitter mutuals)
+- ADHD or ADHD-adjacent: high interest at the moment something arrives, drops to zero by tomorrow
+- Technically capable but decision-fatigued: the tool cannot require setup, categories, or any thinking beyond pasting
+- Wants to do one job per day. Consistently fails to. Feels guilty about it.
+
+**Secondary: Reet's jobless friends**
+- Same profile. Same problem. This product is for a cohort, not an individual.
+
+**What they will NOT do:**
+- Configure anything before using it
+- Categorise manually
+- Come back to fill in fields they skipped
+- Read instructions
+
+---
+
+## 3. Core Loop
+
+```
+DUMP → PARSE → KIT → ACT → TRACK
+```
+
+1. **DUMP:** Paste a job link, tweet URL, LinkedIn URL, or raw text from any chat
+2. **PARSE:** Claude extracts company, role, action type, contact person, context
+3. **KIT:** Claude generates the complete action kit: cold outreach message, referral ask (if person mentioned), follow-up schedule, one resume todo
+4. **ACT:** User reads, tweaks minimally, sends. One job, one day.
+5. **TRACK:** Card moves: New → In Progress → Applied → Following Up → Done
+
+The product's job is to make **ACT** feel like pressing one button.
+
+---
+
+## 4. MVP Scope (today)
+
+### IN
+- Text paste (WhatsApp forwards, DMs, raw job descriptions)
+- LinkedIn job post URL
+- Tweet/X URL
+- Any career site link (Greenhouse, Lever, Ashby, Wellfound)
+
+### PARSE (Claude extracts, structured JSON)
+- Company name
+- Role title
+- Action type: `apply` | `connect` | `refer`
+- Contact person name (if mentioned by the sender)
+- Who sent it and any context they gave
+- Source platform
+
+### GENERATE (the activation energy killer)
+- **Cold outreach message** (to the hiring manager or poster)
+- **Referral ask message** (if a specific person was mentioned)
+- **Follow-up reminder** at day 7 (displayed, not emailed in MVP)
+- **One resume todo** ("Make resume for [Role] at [Company]") added to a visible todo list. Not generated. Just tracked.
+
+### TRACK
+- Kanban: New → In Progress → Applied → Following Up → Done
+- Each card shows: company, role, who sent it, date, action type
+
+### MONETISE
+- 3 free kits (no account needed, stored in session)
+- Kit 4 onwards: ₹49/month via Dodo subscription
+- Dodo overlay checkout, test mode, no real money
+
+### OUT (V2, not today)
+- Screenshot/image OCR
+- Email notifications for follow-ups
+- Resume tailoring (connects to existing resume tool)
+- Vibe-code a project for the role
+- Team/shared boards for job search accountability groups
+
+---
+
+## 5. System Architecture
+
+```
+┌─────────────────────────────────────────────────────────┐
+│  FRONTEND (Next.js, Replit-hosted)                      │
+│                                                          │
+│  ┌──────────┐  ┌──────────────┐  ┌───────────────────┐ │
+│  │ Dump box │  │  Kit view    │  │  Kanban board     │ │
+│  │ (input)  │  │  (generated) │  │  (track)          │ │
+│  └────┬─────┘  └──────┬───────┘  └───────────────────┘ │
+└───────┼───────────────┼─────────────────────────────────┘
+        │               │
+┌───────▼───────────────▼─────────────────────────────────┐
+│  BACKEND (Next.js API routes)                            │
+│                                                          │
+│  /api/fetch-url   → Jina Reader → raw text               │
+│  /api/parse       → Claude call → structured JSON        │
+│  /api/generate    → Claude call → kit messages           │
+│  /api/subscribe   → Dodo checkout session                │
+│  /api/jobs        → CRUD on Replit DB                    │
+└───────┬────────────────┬──────────────────────────────── ┘
+        │                │
+┌───────▼──────┐  ┌──────▼──────┐  ┌──────────────────── ┐
+│  Jina Reader │  │ Claude API  │  │  Replit DB           │
+│  (URL fetch) │  │ (parse +    │  │  (jobs, user,        │
+│  free, no    │  │  generate)  │  │   kit count)         │
+│  key needed  │  └─────────────┘  └──────────────────────┘
+└──────────────┘
+        │
+┌───────▼──────────────┐
+│  Dodo overlay        │
+│  checkout (CDN)      │
+│  test mode           │
+│  ₹49/month sub       │
+└──────────────────────┘
+```
+
+**Stack decision:** Next.js. Replit Agent knows it well, API routes handle the backend cleanly, and the CDN overlay for Dodo drops in with one script tag.
+
+---
+
+## 6. Data Model
+
+```javascript
+// jobs table
+{
+  id: string,
+  created_at: timestamp,
+  raw_input: string,           // original paste
+  source_url: string | null,   // if URL was pasted
+  source_platform: 'linkedin' | 'twitter' | 'job_site' | 'text',
+  sent_by: string | null,      // friend's name if mentioned
+  sender_context: string | null, // what they said about it
+
+  // parsed
+  company: string,
+  role: string,
+  action_type: 'apply' | 'connect' | 'refer',
+  contact_person: string | null,
+
+  // generated kit
+  cold_outreach: string,
+  referral_ask: string | null,
+  resume_todo: string,         // "Make resume for [role] at [company]"
+  follow_up_date: date,        // today + 7 days
+
+  // state
+  status: 'new' | 'in_progress' | 'applied' | 'following_up' | 'done',
+  kit_generated: boolean
+}
+
+// user table (session-based for MVP)
+{
+  session_id: string,
+  kit_count: number,           // 0-3 free, 4+ needs subscription
+  is_subscribed: boolean,
+  dodo_subscription_id: string | null
+}
+```
+
+---
+
+## 7. URL Fetching: Jina Reader
+
+Before any Claude call, if the input is a URL, fetch it via Jina Reader:
+
+```javascript
+const fetchUrl = async (url) => {
+  const jinaUrl = `https://r.jina.ai/${url}`;
+  const res = await fetch(jinaUrl);
+  return await res.text(); // clean readable text, no login walls
+};
+```
+
+This handles:
+- LinkedIn job posts (bypasses login wall)
+- Tweets/X posts (bypasses login wall)
+- Greenhouse, Lever, Ashby, Wellfound job pages
+- Any other career site
+
+No API key. No setup. Just prefix and fetch.
+
+---
+
+## 8. Claude Calls (two-step, structured)
+
+### Step 1: Parse (one call, structured JSON)
+
+**System prompt:**
+```
+You extract job opportunity information from raw text or fetched URL content.
+Return ONLY valid JSON, no markdown, no explanation, in this exact shape:
+
+{
+  "company": "string or null",
+  "role": "string or null",
+  "action_type": "apply" | "connect" | "refer",
+  "contact_person": "string or null",
+  "sent_by": "string or null",
+  "sender_context": "string or null",
+  "source_platform": "linkedin" | "twitter" | "job_site" | "text",
+  "confidence": "high" | "medium" | "low"
+}
+
+If confidence is low (not enough info to parse), still return your best guess.
+Never return null for action_type. Default to "apply" if unclear.
+```
+
+### Step 2: Generate Kit (one call, structured JSON)
+
+Feed the parsed data back in:
+
+**System prompt:**
+```
+You are writing job search messages for a developer and DevRel professional.
+Tone: warm, direct, not sycophantic, no "Hope this email finds you well."
+Every message should read like it was written by a confident human, not a template.
+
+Given this opportunity context: [parsed JSON]
+
+Return ONLY valid JSON:
+{
+  "cold_outreach": "full message string, ready to send, under 150 words",
+  "referral_ask": "full message string or null if no contact person",
+  "resume_todo": "Make resume for [role] at [company]",
+  "follow_up_note": "One line reminder for day 7"
+}
+
+For cold_outreach: address the specific role and company. 
+Reference something real about the company if the source has enough context.
+For referral_ask: address the specific contact person by name if provided.
+Never use "I hope" or "I wanted to reach out" as opening lines.
+```
+
+---
+
+## 9. Dodo Subscription Flow
+
+**Placement:** After the 3rd free kit is generated, a banner appears: "You've used your 3 free Nudges. Unlock unlimited for ₹49/month." One button: "Subscribe with Dodo."
+
+**Implementation:**
+```html
+<!-- Load Dodo overlay via CDN -->
+<script src="https://cdn.dodo.ac/checkout.js"></script>
+```
+
+```javascript
+// On subscribe click
+DodoCheckout.open({
+  mode: 'test',
+  productId: 'YOUR_DODO_TEST_SUBSCRIPTION_PRODUCT_ID',
+  onSuccess: async (data) => {
+    // Flip is_subscribed to true in DB
+    await updateSubscription(sessionId, data.subscriptionId);
+    // Unlock kit generation
+  }
+});
+```
+
+No server-side webhook needed for hackathon MVP. Handle state client-side on the success callback. Add webhook handling in V2.
+
+**Demo arc for judges:**
+1. Paste link → kit generated (free, kit 1)
+2. Paste another → kit generated (free, kit 2)
+3. Paste another → kit generated (free, kit 3)
+4. Paste another → subscription wall appears
+5. Click subscribe → Dodo overlay opens → test card payment → unlocked
+6. Kit 4 generates
+
+That is a complete, real transaction arc in under 5 minutes.
+
+---
+
+## 10. UI Flow (ADHD-optimised)
+
+**Design principle:** Never show an empty state that requires thinking. Every screen tells you the next one action.
+
+**Screen 1: Dump**
+```
+┌─────────────────────────────────────────────┐
+│  nudge.                                      │
+│  Your friends send you opportunities.        │
+│  You just have to act on one.                │
+│                                              │
+│  ┌───────────────────────────────────────┐  │
+│  │ Paste a job link, tweet, or message   │  │
+│  │ your friend sent you...               │  │
+│  │                                       │  │
+│  │                                       │  │
+│  └───────────────────────────────────────┘  │
+│                                              │
+│  [Optional] Who sent this? ___________       │
+│  [Optional] What did they say? ___________   │
+│                                              │
+│       [ Generate my kit → ]                  │
+│                                              │
+│  3 free nudges remaining                     │
+└─────────────────────────────────────────────┘
+```
+
+**Screen 2: Kit (the money screen)**
+```
+┌─────────────────────────────────────────────┐
+│  ← Back    Senior DevRel at Dodo Payments    │
+│            Sent by Harkirat                  │
+│                                              │
+│  ✉ Cold Outreach                            │
+│  ┌───────────────────────────────────────┐  │
+│  │  Hi [Name],                           │  │
+│  │  I came across the DevRel role at...  │  │
+│  │  [full message]                       │  │
+│  └───────────────────────────────────────┘  │
+│  [ Copy ]  [ Edit ]                          │
+│                                              │
+│  👥 Referral Ask (via Harkirat)             │
+│  ┌───────────────────────────────────────┐  │
+│  │  Hey Harkirat, thanks for the nudge!  │  │
+│  │  Would you be open to...              │  │
+│  └───────────────────────────────────────┘  │
+│  [ Copy ]  [ Edit ]                          │
+│                                              │
+│  📋 Resume Todo                             │
+│  Make resume for DevRel at Dodo Payments     │
+│                                              │
+│  🔔 Follow up on: [date + 7 days]           │
+│                                              │
+│  [ Mark as Applied ]   [ Save for later ]    │
+└─────────────────────────────────────────────┘
+```
+
+**Screen 3: Board**
+```
+New (2)     In Progress (1)    Applied (3)    Done (1)
+┌────────┐  ┌───────────────┐  ┌──────────┐  ┌────────┐
+│ Dodo   │  │ Anthropic     │  │ Polygon  │  │ ZKX    │
+│ DevRel │  │ DevRel        │  │ DevRel   │  │ Done ✓ │
+│ via    │  │ via Twitter   │  │ via      │  │        │
+│ Hark.. │  │               │  │ LinkedIn │  │        │
+└────────┘  └───────────────┘  └──────────┘  └────────┘
+```
+
+---
+
+## 11. Design Direction
+
+Every decision here is grounded in a specific ADHD design principle. Not aesthetics first, cognition first.
+
+### Core ADHD design constraints that drive every choice
+
+**Hick's Law:** more options = longer decision time, and for ADHD brains this effect is amplified. Every screen exposes exactly one required action. The two optional fields on the dump screen are visually quieter than the primary textarea. The Generate button is the only thing in acid green on the entire screen.
+
+**One task per screen:** the dump screen does one thing, the kit screen does one thing. No dashboard on first load. No sidebar full of features. The ADHD user should never have to decide where to look.
+
+**Chunk, never wall:** the kit is not a scrolling blob of text. Each output (cold outreach, referral ask, todo, follow-up) is a distinct card with its own copy button. The brain processes one card, copies it, moves to the next. No scanning a wall to find the thing.
+
+**No surprise motion:** the only animation in the product is the streaming text on kit generation, and it is purposeful because it communicates "something is being made for you." Every other transition is instant. No page slide animations, no hover shimmer, no loading spinners that loop indefinitely.
+
+**Progress feedback is mandatory:** when generating, show a clear progress state ("Parsing opportunity... Generating your kit...") so the ADHD user knows the app is working and does not click away or refresh. A stuck screen with no feedback triggers abandonment.
+
+**Forgiveness built in:** kits are saved automatically. Nothing is lost if the user closes the tab, gets distracted by a notification (which they will), or comes back tomorrow. The board is always where they left it.
+
+---
+
+### Palette
+
+- Background: `#0D0D0D` (near black; removes visual competition with content)
+- Surface: `#1A1A1A` (cards sit just above the background, no harsh border needed)
+- Accent: `#C8FF00` (acid green; used on exactly ONE element per screen: the primary CTA)
+- Text: `#F2F2F2`
+- Muted text: `#666` (optional fields, secondary info)
+- Success: `#4ADE80` (kit ready, applied status)
+- Warning: `#FACC15` (follow-up due)
+
+Dark palette is deliberate: bright white backgrounds with dense content cause visual overload for ADHD users. The dark surface keeps everything calm and focused.
+
+---
+
+### Typography
+
+Full monospace stack across the entire UI: `"Fira Code", "Fira Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace`
+
+This applies to display, body, labels, and generated kit output equally. There is no separate "mono for the kit" distinction because the whole product is mono. This is a deliberate choice: Nudge is built by a developer, for developers and technical job seekers. The terminal aesthetic is the personality, not a feature.
+
+Specifics:
+- Minimum body size: `16px`, line-height `1.6`
+- Headings: same stack, larger size + heavier weight, not a different face
+- Generated kit messages: same stack, slightly dimmer background card (`#222`) so they read as output without needing a font change to signal it
+- **Never use font weight alone to create hierarchy.** Use size + weight together so the structure is legible even when attention is fragmented.
+
+One tradeoff to know: Fira Code includes ligatures (`=>`, `!=`, `->`) which render beautifully in kit output but can look odd in UI copy like button labels. Disable ligatures (`font-variant-ligatures: none`) on non-code UI elements.
+
+---
+
+### Layout rules
+
+- Generous whitespace between sections. Breathing room is not wasted space, it is cognitive rest.
+- Left-align everything. Centred body text requires more eye tracking effort.
+- Labels above fields, not placeholder text only. Placeholder disappears on focus; ADHD users forget what the field was for.
+- Error messages adjacent to the field, not at the top of the form.
+- The kanban board cards show maximum 4 pieces of information: company, role, who sent it, status badge. Nothing else.
+
+---
+
+### Signature element
+
+The generated kit streams in character by character in monospace. This is the one meaningful animation in the product. It is purposeful, not decorative: it creates a sense that something real and specific is being assembled for the user right now, not retrieved from a template. It holds attention during the generation wait (typically 3-5 seconds) instead of letting the ADHD brain wander to another tab. All other UI is static.
+
+---
+
+## 12. Four-Hour Build Order
+
+| Time | Task | Done when |
+|------|------|-----------|
+| 0:00–0:15 | Replit project setup. Claude API key + Dodo test key in Secrets. Create Dodo test subscription product, note the product ID. | Keys in secrets, product ID in hand |
+| 0:15–1:15 | **Core loop:** Dump box → Jina Reader fetch → Claude parse → Claude generate → Kit display. This is the entire demo. Nothing else matters until this works. | Paste a LinkedIn URL, see a kit |
+| 1:15–2:00 | Kit UI polish. Copy buttons. Edit inline. The kit screen must feel fast and usable, not raw JSON. | You'd actually use it |
+| 2:00–2:45 | Replit DB integration. Save jobs. Status tracking. Basic board view. | Kits persist across refresh |
+| 2:45–3:30 | Dodo subscription wall. Free kit counter. Overlay checkout. Success callback flips subscription state. | Can demo full payment arc |
+| 3:30–4:00 | **Seed 5 demo jobs** across different board states. The board must look real for the demo, not empty. Add the resume todo list. | Demo persona ready |
+| 4:00–4:30 | Polish, mobile check, error states, loading states. | Doesn't break on stage |
+| 4:30–5:00 | Record 30s screen capture fallback. Write the 3-line pitch. | Wi-fi proof |
+
+**Hard cut line:** If anything slips, cut the board view. The demo only needs: dump box → kit → Dodo subscription. That arc is the whole story.
+
+---
+
+## 13. Replit Agent Prompt (paste this verbatim)
+
+```
+Build a web app called Nudge using Next.js.
+
+WHAT IT DOES:
+A job opportunity manager for ADHD job seekers. Friends send them jobs via WhatsApp, Twitter, LinkedIn. They paste anything here and get a ready-to-send action kit: cold outreach message, referral ask, resume todo.
+
+CORE FLOW:
+1. User pastes a URL (LinkedIn job, tweet, any job site) OR raw text (WhatsApp message, job description)
+2. If it's a URL, fetch it via Jina Reader: prepend https://r.jina.ai/ to the URL and fetch the result as plain text
+3. Send the text to Claude API (model: claude-sonnet-4-6) to parse and return JSON:
+   { company, role, action_type (apply/connect/refer), contact_person, sent_by, sender_context, source_platform }
+4. Send the parsed JSON to Claude API again to generate the kit as JSON:
+   { cold_outreach (under 150 words, no "hope this email finds you"), referral_ask (or null), resume_todo ("Make resume for X at Y"), follow_up_note }
+5. Display the kit with copy buttons for each message
+6. Save to Replit DB. Show a Kanban board: New / In Progress / Applied / Following Up / Done
+7. Track kit count in session. After 3 free kits, show a Dodo subscription wall
+
+DODO SUBSCRIPTION:
+- Load Dodo overlay via CDN: <script src="https://cdn.dodo.ac/checkout.js"></script>
+- On "Subscribe ₹49/month" click, open DodoCheckout with mode: 'test' and the product ID from DODO_PRODUCT_ID secret
+- On success callback, set is_subscribed = true in session/DB and unlock kit generation
+
+DESIGN:
+- Dark background #0D0D0D, surface #1A1A1A, accent #C8FF00 (only on the Generate button), text #F2F2F2
+- Fonts: Space Grotesk for headings, Inter for body, JetBrains Mono for generated messages
+- Generated kit messages should stream character by character using Claude streaming API
+- Mobile friendly
+
+SECRETS TO USE (already set):
+- ANTHROPIC_API_KEY for Claude
+- DODO_API_KEY for Dodo (not needed for overlay checkout, but available)
+- DODO_PRODUCT_ID for the subscription product
+
+INPUT SCREEN:
+- Large textarea: "Paste a job link, tweet, or message your friend sent you..."
+- Optional text field: "Who sent this?"
+- Optional text field: "What did they say about it?"
+- One button: "Generate my kit →" in acid green
+- Counter: "X free nudges remaining"
+
+KIT SCREEN:
+- Cold outreach message in monospace box with Copy button
+- Referral ask in monospace box with Copy button (only if contact_person exists)
+- Resume todo as a checklist item
+- Follow up date (today + 7 days)
+- "Mark as Applied" button and "Save for later" button
+
+BOARD SCREEN:
+- Simple kanban with drag or click-to-move between columns
+- Each card shows: company, role, who sent it, action type badge
+
+ERROR HANDLING:
+- If Jina Reader fails, ask user to paste the text manually
+- If Claude returns malformed JSON, retry once then show a friendly error
+- Never show a raw error to the user
+```
+
+---
+
+## 14. Three-Line Pitch for Judges
+
+"Your friends send you jobs. You forget to act on them. Nudge turns any link or message into a ready-to-send outreach kit in 30 seconds, so you do one thing today."
+
+---
+
+## 15. Why Both Sponsors Are Genuinely Used
+
+**Replit:** The app is built on it, deployed on it, and uses Replit DB for persistence. The Agent 4 prompt above does the heavy lifting. Not a gimmick.
+
+**Dodo:** The subscription is the business model, not a paywall bolted onto a feature. Without Dodo there is no Nudge beyond 3 kits. The transaction is core to the product loop.
+
+---
+
+## 16. V2 Backlog (do not touch today)
+
+- Screenshot / image OCR upload
+- Email follow-up reminders
+- Resume tailoring (integrate existing resume tool)
+- "Vibe-code a project for this role" (Replit Agent integration)
+- Accountability groups: shared boards with friends
+- Chrome extension: highlight any job post, right-click, send to Nudge
+- Telegram bot: forward the message directly
