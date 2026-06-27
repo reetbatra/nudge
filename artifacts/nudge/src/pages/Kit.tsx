@@ -51,7 +51,7 @@ export default function Kit() {
   const queryClient = useQueryClient();
 
   const { data: job, isLoading } = useGetJob(id || "", {
-    query: { enabled: !!id },
+    query: { queryKey: getGetJobQueryKey(id || ""), enabled: !!id },
   });
 
   const updateJob = useUpdateJob();

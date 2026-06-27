@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState } from 'react';
-import type { KitInput } from '@workspace/api-client-react/src/generated/api.schemas';
+import type { KitInput } from '@workspace/api-client-react';
 
 interface KitContextType {
   inputPayload: KitInput | null;

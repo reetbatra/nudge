@@ -185,11 +185,21 @@ router.get("/jobs/stats", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
 
-    const rows = await db
+    let rows = await db
       .select({ status: jobsTable.status, count: sql<number>`count(*)::int` })
       .from(jobsTable)
       .where(eq(jobsTable.sessionId, session.id))
       .groupBy(jobsTable.status);
+
+    const total = rows.reduce((acc, r) => acc + r.count, 0);
+
+    if (total === 0) {
+      rows = await db
+        .select({ status: jobsTable.status, count: sql<number>`count(*)::int` })
+        .from(jobsTable)
+        .where(eq(jobsTable.sessionId, DEMO_SESSION_ID))
+        .groupBy(jobsTable.status);
+    }
 
     const stats: Record<string, number> = {
       new: 0,
@@ -198,16 +208,16 @@ router.get("/jobs/stats", async (req: Request, res: Response) => {
       following_up: 0,
       done: 0,
     };
-    let total = 0;
+    let finalTotal = 0;
 
     for (const row of rows) {
       if (row.status in stats) {
         stats[row.status] = row.count;
-        total += row.count;
+        finalTotal += row.count;
       }
     }
 
-    res.json({ ...stats, total });
+    res.json({ ...stats, total: finalTotal });
   } catch {
     res.status(500).json({ error: "Failed to get board stats" });
   }
@@ -376,7 +386,7 @@ router.get("/jobs", async (req: Request, res: Response) => {
 router.get("/jobs/:id", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
-    const { id } = req.params;
+    const id = String(req.params["id"]);
 
     let rows = await db
       .select()
@@ -406,7 +416,7 @@ router.get("/jobs/:id", async (req: Request, res: Response) => {
 router.patch("/jobs/:id", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
-    const { id } = req.params;
+    const id = String(req.params["id"]);
     const { status, company, role } = req.body as {
       status?: string;
       company?: string;
