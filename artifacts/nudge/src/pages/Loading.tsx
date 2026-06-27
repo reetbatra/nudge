@@ -6,7 +6,7 @@ import { useKitContext } from "@/context/KitContext";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Loader2, CheckCircle2, AlertCircle, FileText } from "lucide-react";
 
 type Stage = "fetching" | "parsing" | "writing" | "done" | "error";
 
@@ -71,6 +71,14 @@ async function readSSEStream(
   return { jobId };
 }
 
+type ParsedJob = {
+  company: string;
+  role: string;
+  actionType: string;
+  contactPerson: string | null;
+  sourcePlatform: string;
+};
+
 export default function Loading() {
   const [, navigate] = useLocation();
   const { inputPayload, setInputPayload } = useKitContext();
@@ -83,12 +91,20 @@ export default function Loading() {
   const [needsManualPaste, setNeedsManualPaste] = useState(false);
   const [manualContent, setManualContent] = useState("");
 
+  // Batch generation state
+  const [batchTotal, setBatchTotal] = useState(0);
+  const [batchDone, setBatchDone] = useState(0);
+  const [batchMode, setBatchMode] = useState(false);
+
   const run = async (overrideContent?: string) => {
     if (!inputPayload) return;
     setStage("fetching");
     setErrorMessage("");
     setStreamedText("");
     setNeedsManualPaste(false);
+    setBatchTotal(0);
+    setBatchDone(0);
+    setBatchMode(false);
 
     const { rawInput, sentBy, senderContext, imageBase64 } = inputPayload;
     const baseUrl = import.meta.env.BASE_URL;
@@ -100,25 +116,13 @@ export default function Loading() {
       if (!overrideContent && imageBase64) {
         setStage("parsing");
 
-        let parsedJob:
-          | {
-              company: string;
-              role: string;
-              actionType: string;
-              contactPerson: string | null;
-              sourcePlatform: string;
-            }
-          | undefined;
-
         const parseRes = await fetch(`${baseUrl}api/jobs/parse-image`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ imageBase64, sentBy, senderContext }),
         });
 
-        if (parseRes.ok) {
-          parsedJob = await parseRes.json();
-        } else {
+        if (!parseRes.ok) {
           const parseErr = await parseRes.json().catch(() => ({})) as { error?: string };
           const errMsg = parseErr?.error ?? "Could not read the screenshot";
           setStage("error");
@@ -126,40 +130,144 @@ export default function Loading() {
           return;
         }
 
-        if (!isMounted) return;
-        setStage("writing");
+        const parseData = await parseRes.json() as { jobs?: ParsedJob[] } | ParsedJob;
 
-        const generateRes = await fetch(`${baseUrl}api/jobs/generate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ rawInput: "Screenshot upload", sentBy, senderContext, parsed: parsedJob }),
-        });
-
-        if (!generateRes.ok) {
-          const errData = (await generateRes.json().catch(() => ({ error: "Generation failed" }))) as {
-            error?: string;
-          };
-          if (generateRes.status === 402) {
-            toast({ title: "Kit limit reached", description: "Subscribe to keep generating kits." });
-            navigate("/paywall");
-            return;
-          }
-          throw new Error(errData?.error ?? "Generation failed");
+        // Normalize: handle both new array format and old single-object format
+        let jobs: ParsedJob[];
+        if ("jobs" in parseData && Array.isArray(parseData.jobs)) {
+          jobs = parseData.jobs;
+        } else if ("company" in parseData && "role" in parseData) {
+          jobs = [parseData as ParsedJob];
+        } else {
+          setStage("error");
+          setErrorMessage("Could not parse job info from the image.");
+          return;
         }
 
-        const { jobId } = await readSSEStream(
-          generateRes,
-          (chunk) => setStreamedText((prev) => prev + chunk),
-          () => {
-            setStage("done");
-            queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
-            queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
-          }
-        );
+        if (jobs.length === 0) {
+          setStage("error");
+          setErrorMessage("No job opportunities found in the image. Try a screenshot with clearer job details.");
+          return;
+        }
 
-        if (jobId) {
-          setInputPayload(null);
-          if (isMounted) navigate(`/kit/${jobId}`);
+        if (!isMounted) return;
+
+        if (jobs.length === 1) {
+          // Single job: existing flow
+          setStage("writing");
+          const generateRes = await fetch(`${baseUrl}api/jobs/generate`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ rawInput: "Screenshot upload", sentBy, senderContext, parsed: jobs[0] }),
+          });
+
+          if (!generateRes.ok) {
+            const errData = (await generateRes.json().catch(() => ({ error: "Generation failed" }))) as {
+              error?: string;
+            };
+            if (generateRes.status === 402) {
+              toast({ title: "Kit limit reached", description: "Subscribe to keep generating kits." });
+              navigate("/paywall");
+              return;
+            }
+            throw new Error(errData?.error ?? "Generation failed");
+          }
+
+          const { jobId } = await readSSEStream(
+            generateRes,
+            (chunk) => setStreamedText((prev) => prev + chunk),
+            () => {
+              setStage("done");
+              queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
+              queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+            }
+          );
+
+          if (jobId) {
+            setInputPayload(null);
+            if (isMounted) navigate(`/kit/${jobId}`);
+          }
+          return;
+        }
+
+        // Multiple jobs: batch generation
+        setBatchMode(true);
+        setBatchTotal(jobs.length);
+        setBatchDone(0);
+        setStage("writing");
+
+        const createdJobIds: string[] = [];
+        const failedJobs: string[] = [];
+
+        for (let i = 0; i < jobs.length; i++) {
+          if (!isMounted) return;
+
+          const job = jobs[i];
+          setBatchDone(i);
+
+          try {
+            const generateRes = await fetch(`${baseUrl}api/jobs/generate`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                rawInput: "Screenshot upload",
+                sentBy,
+                senderContext,
+                parsed: job,
+              }),
+            });
+
+            if (generateRes.status === 402) {
+              // Kit limit reached mid-batch
+              toast({
+                title: "Kit limit reached",
+                description: `${createdJobIds.length} kit${createdJobIds.length > 1 ? "s" : ""} created. Subscribe to generate more.`,
+              });
+              break;
+            }
+
+            if (!generateRes.ok) {
+              failedJobs.push(`${job.company} - ${job.role}`);
+              continue;
+            }
+
+            const { jobId } = await readSSEStream(
+              generateRes,
+              () => {}, // No streaming UI for batch mode
+              () => {}
+            );
+
+            if (jobId) {
+              createdJobIds.push(jobId);
+            }
+          } catch (err) {
+            failedJobs.push(`${job.company} - ${job.role}`);
+            console.error("Batch generation error for job:", job, err);
+          }
+        }
+
+        if (!isMounted) return;
+
+        setBatchDone(createdJobIds.length);
+        setStage("done");
+        queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
+        queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+
+        setInputPayload(null);
+
+        if (createdJobIds.length > 0) {
+          const successMsg = `${createdJobIds.length} kit${createdJobIds.length > 1 ? "s" : ""} created`;
+          const failMsg = failedJobs.length > 0
+            ? ` (${failedJobs.length} skipped)`
+            : "";
+          toast({ title: successMsg + failMsg, description: "Check your Board to see all kits." });
+          navigate("/board");
+        } else {
+          setStage("error");
+          setErrorMessage(failedJobs.length > 0
+            ? `Could not generate kits for: ${failedJobs.join(", ")}. Try again or paste text directly.`
+            : "Could not generate any kits. Please try again."
+          );
         }
         return;
       }
@@ -182,15 +290,7 @@ export default function Loading() {
       if (!isMounted) return;
       setStage("parsing");
 
-      let parsedJob:
-        | {
-            company: string;
-            role: string;
-            actionType: string;
-            contactPerson: string | null;
-            sourcePlatform: string;
-          }
-        | undefined;
+      let parsedJob: ParsedJob | undefined;
 
       const parseRes = await fetch(`${baseUrl}api/jobs/parse`, {
         method: "POST",
@@ -199,7 +299,7 @@ export default function Loading() {
       });
 
       if (parseRes.ok) {
-        parsedJob = await parseRes.json();
+        parsedJob = await parseRes.json() as ParsedJob;
       } else {
         const parseErr = await parseRes.json().catch(() => ({})) as { error?: string };
         const errMsg = parseErr?.error ?? "Could not parse job info";
@@ -330,7 +430,13 @@ export default function Loading() {
       )}
 
       <h2 className="text-3xl font-serif font-bold text-foreground mb-3">
-        {stage === "done" ? "Done! Taking you to your kit" : "Brewing your outreach..."}
+        {stage === "done"
+          ? batchMode
+            ? `${batchDone} kit${batchDone > 1 ? "s" : ""} created!`
+            : "Done! Taking you to your kit"
+          : batchMode
+            ? `Generating kit ${Math.min(batchDone + 1, batchTotal)} of ${batchTotal}...`
+            : "Brewing your outreach..."}
       </h2>
 
       <div className="flex items-center gap-2 mb-10 flex-wrap justify-center">
@@ -347,12 +453,36 @@ export default function Loading() {
                 : "bg-muted text-muted-foreground"
             }`}
           >
-            {STAGE_LABELS[s]}
+            {batchMode && s === "writing"
+              ? `Generating ${batchTotal} kit${batchTotal > 1 ? "s" : ""}...`
+              : STAGE_LABELS[s]}
           </span>
         ))}
       </div>
 
-      {streamedText ? (
+      {batchMode && stage === "writing" && batchTotal > 1 && (
+        <div className="w-full max-w-md mb-6">
+          <div className="flex justify-between text-sm text-muted-foreground mb-2">
+            <span>Progress</span>
+            <span>{batchDone} / {batchTotal}</span>
+          </div>
+          <div className="h-2 bg-muted rounded-full overflow-hidden">
+            <div
+              className="h-full bg-primary rounded-full transition-all duration-500"
+              style={{ width: `${(batchDone / batchTotal) * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {batchMode && stage === "done" ? (
+        <div className="w-full flex flex-col items-center gap-4">
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <FileText className="w-5 h-5 text-primary" />
+            <span className="text-sm">All kits are on your Board</span>
+          </div>
+        </div>
+      ) : streamedText ? (
         <div className="w-full bg-white border border-border p-6 rounded-lg shadow-sm min-h-[260px] font-mono text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed relative overflow-hidden">
           {streamedText}
           <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-white to-transparent pointer-events-none" />

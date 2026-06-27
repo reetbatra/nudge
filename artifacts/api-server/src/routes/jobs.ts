@@ -177,24 +177,37 @@ router.post("/jobs/parse-image", async (req: Request, res: Response) => {
 
     const ai = getAIClient();
 
-    const parsePrompt = `You are a job opportunity parser. Look at this screenshot (WhatsApp, Twitter, LinkedIn, or laptop photo of a job) and extract structured information.
+    const parsePrompt = `You are a job opportunity parser. Look at this screenshot (WhatsApp, Twitter, LinkedIn, or laptop photo of a job) and extract ALL visible job opportunities.
 
 Sent by: ${sentBy || "unknown"}
 Context: ${senderContext || "none provided"}
 
+The screenshot may contain multiple job posts, links, or messages. Extract EVERY distinct job opportunity you can find.
+
 Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks) containing exactly these fields:
 {
-  "company": "company name (string)",
-  "role": "job title (string)",
-  "actionType": "apply" or "connect" or "refer",
-  "contactPerson": "name if explicitly mentioned, otherwise null",
-  "sourcePlatform": "linkedin" or "twitter" or "job_site" or "text"
-}`;
+  "jobs": [
+    {
+      "company": "company name (string, required)",
+      "role": "job title (string, required)",
+      "actionType": "apply" or "connect" or "refer",
+      "contactPerson": "name if explicitly mentioned, otherwise null",
+      "sourcePlatform": "linkedin" or "twitter" or "job_site" or "text"
+    }
+  ]
+}
+
+Important:
+- If the image contains 1 job, return 1 item in the jobs array.
+- If it contains 2-3 jobs (e.g., multiple WhatsApp messages with links), return ALL of them.
+- If you find more than 3, return only the 3 most distinct/relevant ones.
+- Do NOT include entries where both company and role are missing or unclear.
+- Return an empty jobs array if no job opportunities are visible.`;
 
     for (let attempt = 0; attempt < 2; attempt++) {
       const response = await ai.client.chat.completions.create({
         model: ai.model,
-        max_tokens: 600,
+        max_tokens: 1200,
         messages: [
           {
             role: "user",
@@ -211,20 +224,52 @@ Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks
         const jsonMatch = text.match(/\{[\s\S]*\}/);
         if (!jsonMatch) throw new Error("No JSON found");
         const parsed = JSON.parse(jsonMatch[0]);
-        if (!parsed.company || !parsed.role) throw new Error("Missing required fields");
-        res.json({
-          company: String(parsed.company),
-          role: String(parsed.role),
-          actionType: ["apply", "connect", "refer"].includes(parsed.actionType)
-            ? parsed.actionType
-            : "apply",
-          contactPerson: parsed.contactPerson || null,
-          sourcePlatform: ["linkedin", "twitter", "job_site", "text"].includes(
-            parsed.sourcePlatform
-          )
-            ? parsed.sourcePlatform
-            : "text",
-        });
+
+        if (!Array.isArray(parsed.jobs)) {
+          // Fallback: try single-object format for backward compatibility
+          if (parsed.company && parsed.role) {
+            res.json({
+              jobs: [{
+                company: String(parsed.company),
+                role: String(parsed.role),
+                actionType: ["apply", "connect", "refer"].includes(parsed.actionType)
+                  ? parsed.actionType
+                  : "apply",
+                contactPerson: parsed.contactPerson || null,
+                sourcePlatform: ["linkedin", "twitter", "job_site", "text"].includes(
+                  parsed.sourcePlatform
+                )
+                  ? parsed.sourcePlatform
+                  : "text",
+              }]
+            });
+            return;
+          }
+          throw new Error("Missing jobs array");
+        }
+
+        const validJobs = parsed.jobs
+          .filter((j: any) => j && j.company && j.role)
+          .map((j: any) => ({
+            company: String(j.company),
+            role: String(j.role),
+            actionType: ["apply", "connect", "refer"].includes(j.actionType)
+              ? j.actionType
+              : "apply",
+            contactPerson: j.contactPerson || null,
+            sourcePlatform: ["linkedin", "twitter", "job_site", "text"].includes(
+              j.sourcePlatform
+            )
+              ? j.sourcePlatform
+              : "text",
+          }));
+
+        if (validJobs.length === 0) {
+          res.status(422).json({ error: "No job opportunities found in the image" });
+          return;
+        }
+
+        res.json({ jobs: validJobs.slice(0, 3) });
         return;
       } catch {
         if (attempt === 1) break;
