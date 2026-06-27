@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "buildCommand": "pnpm --filter @workspace/nudge run build",
+  "buildCommand": "pnpm --filter @workspace/api-server run build:vercel && pnpm --filter @workspace/nudge run build",
   "outputDirectory": "artifacts/nudge/dist/public",
   "installCommand": "pnpm install --frozen-lockfile",
   "framework": null,
@@ -8,7 +8,7 @@
     { "source": "/api/:path*", "destination": "/api/index" }
   ],
   "functions": {
-    "api/index.ts": {
+    "api/index.js": {
       "maxDuration": 30
     }
   }
