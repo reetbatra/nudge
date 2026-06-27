@@ -27,11 +27,9 @@ export default function Dump() {
   const { setInputPayload } = useKitContext();
   const { data: session, isLoading } = useGetSession();
 
-  const [rawInput, setRawInput] = useState(
-    "https://linkedin.com/jobs/view/senior-devrel-dodo-payments"
-  );
-  const [sentBy, setSentBy] = useState("Harkirat");
-  const [senderContext, setSenderContext] = useState("thought you'd be perfect");
+  const [rawInput, setRawInput] = useState("");
+  const [sentBy, setSentBy] = useState("");
+  const [senderContext, setSenderContext] = useState("");
   const [imageBase64, setImageBase64] = useState<string | undefined>(undefined);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -94,6 +92,22 @@ export default function Dump() {
           email, referral ask, and resume to-do list in 30 seconds.
         </p>
       </div>
+
+      {!isLoading && kitCount === 0 && (
+        <div className="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
+          {[
+            { step: "1", icon: "📋", label: "Dump it", desc: "Paste a job link, message, or screenshot" },
+            { step: "2", icon: "⚡", label: "Get your kit", desc: "Cold email, referral ask, resume checklist" },
+            { step: "3", icon: "🎯", label: "Act on it", desc: "Track & follow up from the Board" },
+          ].map(({ step, icon, label, desc }) => (
+            <div key={step} className="flex flex-col items-center text-center p-3 sm:p-4 rounded-xl border border-primary/10 bg-primary/3">
+              <span className="text-2xl mb-1">{icon}</span>
+              <span className="text-xs font-bold text-primary uppercase tracking-wide">{label}</span>
+              <span className="text-[11px] text-muted-foreground mt-1 leading-snug hidden sm:block">{desc}</span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {isInTrial && !isSubscribed && (
         <div className="mb-6 rounded-lg px-4 sm:px-5 py-3 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 border bg-green-50 border-green-200 text-green-800">

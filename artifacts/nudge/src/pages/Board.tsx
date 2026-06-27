@@ -27,7 +27,6 @@ import { toast } from "@/hooks/use-toast";
 import {
   Building2,
   ArrowRight,
-  Trophy,
   MessageSquare,
   Send,
   CircleDot,
@@ -35,7 +34,19 @@ import {
   XCircle,
   Plus,
   X,
+  AlertCircle,
+  Clock,
 } from "lucide-react";
+
+function getFollowUpStatus(followUpDate: string | null | undefined): "overdue" | "soon" | null {
+  if (!followUpDate) return null;
+  const due = new Date(followUpDate);
+  const now = new Date();
+  const diffDays = (due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24);
+  if (diffDays < 0) return "overdue";
+  if (diffDays <= 2) return "soon";
+  return null;
+}
 
 const COLUMNS: { id: JobStatus; label: string }[] = [
   { id: "new", label: "New" },
@@ -216,84 +227,117 @@ export default function Board() {
             </div>
 
             <div className="flex flex-col gap-4 overflow-y-auto flex-1 pr-2">
-              {jobsByStatus[col.id].map((job) => (
-                <Card
-                  key={job.id}
-                  className="shadow-sm border-border hover:border-primary/30 transition-colors"
-                >
-                  <CardHeader className="p-4 pb-2">
-                    <div className="flex justify-between items-start gap-2 mb-2">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] uppercase bg-primary/5 text-primary border-primary/20"
+              {jobsByStatus[col.id].map((job) => {
+                const followUpStatus = getFollowUpStatus(job.followUpDate);
+                return (
+                  <Card
+                    key={job.id}
+                    className={`shadow-sm transition-colors ${
+                      followUpStatus === "overdue"
+                        ? "border-red-300 hover:border-red-400"
+                        : followUpStatus === "soon"
+                        ? "border-amber-300 hover:border-amber-400"
+                        : "border-border hover:border-primary/30"
+                    }`}
+                  >
+                    <CardHeader className="p-4 pb-2">
+                      <div className="flex justify-between items-start gap-2 mb-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] uppercase bg-primary/5 text-primary border-primary/20"
+                          >
+                            {job.actionType}
+                          </Badge>
+                          {job.referralAsk && job.referralStatus && (
+                            <button
+                              onClick={() => handleReferralClick(job)}
+                              className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer"
+                              title="Click to cycle referral status"
+                            >
+                              {REFERRAL_ICONS[job.referralStatus]}
+                              {REFERRAL_LABELS[job.referralStatus]?.replace(
+                                "Referral ",
+                                ""
+                              )}
+                            </button>
+                          )}
+                          {job.referralAsk && !job.referralStatus && (
+                            <button
+                              onClick={() => handleReferralClick(job)}
+                              className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer"
+                              title="Click to set referral status"
+                            >
+                              <CircleDot className="w-3 h-3" />
+                              Set status
+                            </button>
+                          )}
+                        </div>
+                        <Link
+                          href={`/kit/${job.id}`}
+                          className="text-muted-foreground hover:text-primary transition-colors"
                         >
-                          {job.actionType}
-                        </Badge>
-                        {job.referralAsk && job.referralStatus && (
-                          <button
-                            onClick={() => handleReferralClick(job)}
-                            className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer"
-                            title="Click to cycle referral status"
-                          >
-                            {REFERRAL_ICONS[job.referralStatus]}
-                            {REFERRAL_LABELS[job.referralStatus]?.replace(
-                              "Referral ",
-                              ""
-                            )}
-                          </button>
-                        )}
-                        {job.referralAsk && !job.referralStatus && (
-                          <button
-                            onClick={() => handleReferralClick(job)}
-                            className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer"
-                            title="Click to set referral status"
-                          >
-                            <CircleDot className="w-3 h-3" />
-                            Set status
-                          </button>
-                        )}
+                          <ArrowRight className="w-4 h-4" />
+                        </Link>
                       </div>
-                      <Link
-                        href={`/kit/${job.id}`}
-                        className="text-muted-foreground hover:text-primary transition-colors"
+                      <CardTitle className="text-base font-serif leading-tight">
+                        {job.role}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="p-4 pt-0">
+                      <div className="flex items-center text-sm text-muted-foreground mb-3">
+                        <Building2 className="w-3.5 h-3.5 mr-1.5" />
+                        {job.company}
+                      </div>
+                      {followUpStatus && (
+                        <div
+                          className={`flex items-center gap-1.5 text-[10px] font-medium mb-3 ${
+                            followUpStatus === "overdue"
+                              ? "text-red-600"
+                              : "text-amber-600"
+                          }`}
+                        >
+                          {followUpStatus === "overdue" ? (
+                            <AlertCircle className="w-3 h-3" />
+                          ) : (
+                            <Clock className="w-3 h-3" />
+                          )}
+                          {followUpStatus === "overdue"
+                            ? "Follow-up overdue"
+                            : "Follow up soon"}
+                        </div>
+                      )}
+                      <Select
+                        value={job.status}
+                        onValueChange={(val) =>
+                          handleStatusChange(job.id, val as JobStatus)
+                        }
                       >
-                        <ArrowRight className="w-4 h-4" />
-                      </Link>
-                    </div>
-                    <CardTitle className="text-base font-serif leading-tight">
-                      {job.role}
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-4 pt-0">
-                    <div className="flex items-center text-sm text-muted-foreground mb-4">
-                      <Building2 className="w-3.5 h-3.5 mr-1.5" />
-                      {job.company}
-                    </div>
-                    <Select
-                      value={job.status}
-                      onValueChange={(val) =>
-                        handleStatusChange(job.id, val as JobStatus)
-                      }
-                    >
-                      <SelectTrigger className="h-8 text-xs bg-muted/50 border-none">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {COLUMNS.map((c) => (
-                          <SelectItem key={c.id} value={c.id}>
-                            {c.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </CardContent>
-                </Card>
-              ))}
+                        <SelectTrigger className="h-8 text-xs bg-muted/50 border-none">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {COLUMNS.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>
+                              {c.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </CardContent>
+                  </Card>
+                );
+              })}
 
               {jobsByStatus[col.id].length === 0 && (
-                <div className="text-center p-6 border-2 border-dashed border-border/50 rounded-lg text-muted-foreground text-sm">
-                  Empty
+                <div className="text-center p-6 border-2 border-dashed border-border/50 rounded-lg text-muted-foreground text-xs">
+                  {col.id === "new" ? (
+                    <Link href="/" className="text-primary hover:underline font-medium text-sm">
+                      + Dump your first job
+                    </Link>
+                  ) : (
+                    "Nothing here yet"
+                  )}
                 </div>
               )}
             </div>

@@ -313,7 +313,13 @@ export default function Kit() {
           </Button>
           <Button
             variant="outline"
-            onClick={() => setShowPass(true)}
+            onClick={() => {
+              const friendName = job.sentBy || "there";
+              setPassMessage(
+                `Hey ${friendName}, thanks so much for sending this my way! I took a close look and while it's a solid opportunity, it's not quite the right fit for what I'm targeting right now. Really appreciate you keeping me in mind — means a lot!`
+              );
+              setShowPass(true);
+            }}
             disabled={passJob.isPending || job.isArchived}
             className="gap-2 border-destructive/30 text-destructive hover:bg-destructive/5 w-full sm:w-auto"
           >
@@ -484,7 +490,6 @@ export default function Kit() {
             <Textarea
               value={passMessage}
               onChange={(e) => setPassMessage(e.target.value)}
-              placeholder="Hey [friend], thanks so much for sending this my way..."
               className="min-h-[120px] mb-6 text-sm"
             />
             <div className="flex items-center justify-end gap-3">

@@ -27,6 +27,7 @@ import {
   Clock,
   Sparkles,
   Zap,
+  Plus,
 } from "lucide-react";
 import { format } from "date-fns";
 
@@ -71,21 +72,30 @@ export default function Today() {
   if (isError || !job) {
     return (
       <div className="flex min-h-[60dvh] items-center justify-center">
-        <Card className="w-full max-w-md mx-4 text-center">
+        <Card className="w-full max-w-md mx-4 text-center shadow-lg border-primary/10">
           <CardContent className="pt-8 pb-8">
-            <Sparkles className="w-12 h-12 text-primary/40 mx-auto mb-4" />
+            <div className="text-5xl mb-4">🎉</div>
             <h2 className="text-xl font-serif font-bold text-foreground mb-2">
               All caught up!
             </h2>
-            <p className="text-muted-foreground mb-6">
-              No jobs need action today. You've cleared your deck.
+            <p className="text-muted-foreground mb-6 text-sm leading-relaxed">
+              No jobs need action today. Keep the momentum going — add a new opportunity to stay in the game.
             </p>
-            <Button
-              onClick={() => navigate("/board")}
-              className="bg-primary text-primary-foreground"
-            >
-              View Board
-            </Button>
+            <div className="flex flex-col gap-3">
+              <Button
+                onClick={() => navigate("/")}
+                className="gap-2"
+              >
+                <Plus className="w-4 h-4" />
+                Dump a new job
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => navigate("/board")}
+              >
+                View Board
+              </Button>
+            </div>
           </CardContent>
         </Card>
       </div>
