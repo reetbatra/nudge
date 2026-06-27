@@ -165,6 +165,9 @@ function Router() {
           <Route component={NotFound} />
         </Switch>
       </main>
+      <footer className="border-t border-border/40 py-6 text-center text-xs text-muted-foreground">
+        Built with ❤️ by Reet
+      </footer>
     </div>
   );
 }
