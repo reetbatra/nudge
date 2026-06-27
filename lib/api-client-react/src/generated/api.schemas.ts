@@ -85,6 +85,7 @@ export interface Job {
   emailSentAt?: string | null;
   status: JobStatus;
   isDemo?: boolean;
+  isPublic?: boolean;
 }
 
 export interface UrlFetchInput {
@@ -169,8 +170,12 @@ export interface JobUpdate {
   company?: string | null;
   /** @nullable */
   role?: string | null;
+<<<<<<< HEAD
   /** @nullable */
   resumeTodo?: string | null;
+=======
+  isPublic?: boolean;
+>>>>>>> main
 }
 
 export interface BoardStats {

@@ -58,6 +58,7 @@ function jobRow(job: typeof jobsTable.$inferSelect) {
     followUpDate: job.followUpDate,
     status: job.status,
     isDemo: job.isDemo,
+    isPublic: job.isPublic,
   };
 }
 
@@ -537,11 +538,19 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
     const id = String(req.params["id"]);
+<<<<<<< HEAD
     const { status, company, role, resumeTodo } = req.body as {
       status?: string;
       company?: string;
       role?: string;
       resumeTodo?: string;
+=======
+    const { status, company, role, isPublic } = req.body as {
+      status?: string;
+      company?: string;
+      role?: string;
+      isPublic?: boolean;
+>>>>>>> main
     };
 
     const existing = await db
@@ -555,11 +564,19 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
       return;
     }
 
+<<<<<<< HEAD
     const updates: Partial<{ status: string; company: string; role: string; resumeTodo: string }> = {};
     if (status) updates.status = status;
     if (company) updates.company = company;
     if (role) updates.role = role;
     if (resumeTodo !== undefined) updates.resumeTodo = resumeTodo;
+=======
+    const updates: Partial<{ status: string; company: string; role: string; isPublic: boolean }> = {};
+    if (status) updates.status = status;
+    if (company) updates.company = company;
+    if (role) updates.role = role;
+    if (typeof isPublic === "boolean") updates.isPublic = isPublic;
+>>>>>>> main
 
     const [updated] = await db
       .update(jobsTable)
@@ -570,6 +587,27 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
     res.json(jobRow(updated));
   } catch {
     res.status(500).json({ error: "Failed to update job" });
+  }
+});
+
+router.get("/share/kit/:id", async (req: Request, res: Response) => {
+  try {
+    const id = String(req.params["id"]);
+
+    const rows = await db
+      .select()
+      .from(jobsTable)
+      .where(and(eq(jobsTable.id, id), eq(jobsTable.isPublic, true)))
+      .limit(1);
+
+    if (rows.length === 0) {
+      res.status(404).json({ error: "Kit not found or not shared" });
+      return;
+    }
+
+    res.json(jobRow(rows[0]));
+  } catch {
+    res.status(500).json({ error: "Failed to get shared kit" });
   }
 });
 

@@ -36,4 +36,5 @@ export interface Job {
   emailSentAt?: Date | null;
   status: JobStatus;
   isDemo?: boolean;
+  isPublic?: boolean;
 }

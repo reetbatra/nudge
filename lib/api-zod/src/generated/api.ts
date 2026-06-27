@@ -67,7 +67,8 @@ export const ListJobsResponseItem = zod.object({
   "followUpEmail": zod.string().nullish(),
   "emailSentAt": zod.coerce.date().nullish(),
   "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']),
-  "isDemo": zod.boolean().optional()
+  "isDemo": zod.boolean().optional(),
+  "isPublic": zod.boolean().optional()
 })
 export const ListJobsResponse = zod.array(ListJobsResponseItem)
 
@@ -156,7 +157,8 @@ export const GenerateKitResponse = zod.object({
   "followUpEmail": zod.string().nullish(),
   "emailSentAt": zod.coerce.date().nullish(),
   "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']),
-  "isDemo": zod.boolean().optional()
+  "isDemo": zod.boolean().optional(),
+  "isPublic": zod.boolean().optional()
 })
 
 
@@ -198,7 +200,8 @@ export const GetJobResponse = zod.object({
   "followUpEmail": zod.string().nullish(),
   "emailSentAt": zod.coerce.date().nullish(),
   "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']),
-  "isDemo": zod.boolean().optional()
+  "isDemo": zod.boolean().optional(),
+  "isPublic": zod.boolean().optional()
 })
 
 
@@ -213,7 +216,11 @@ export const UpdateJobBody = zod.object({
   "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']).optional(),
   "company": zod.string().nullish(),
   "role": zod.string().nullish(),
+<<<<<<< HEAD
   "resumeTodo": zod.string().nullish()
+=======
+  "isPublic": zod.boolean().optional()
+>>>>>>> main
 })
 
 export const UpdateJobResponse = zod.object({
@@ -234,7 +241,8 @@ export const UpdateJobResponse = zod.object({
   "followUpEmail": zod.string().nullish(),
   "emailSentAt": zod.coerce.date().nullish(),
   "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']),
-  "isDemo": zod.boolean().optional()
+  "isDemo": zod.boolean().optional(),
+  "isPublic": zod.boolean().optional()
 })
 
 

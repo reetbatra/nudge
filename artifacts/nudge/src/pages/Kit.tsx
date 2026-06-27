@@ -146,6 +146,20 @@ export default function Kit() {
     toast({ title: `${type} copied to clipboard` });
   };
 
+  const handleShare = () => {
+    updateJob.mutate(
+      { id: job.id, data: { isPublic: true } },
+      {
+        onSuccess: () => {
+          const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+          const shareUrl = `${window.location.origin}${base}/share/kit/${job.id}`;
+          navigator.clipboard.writeText(shareUrl);
+          toast({ title: "Share link copied!", description: "Anyone with the link can view this kit." });
+        },
+      }
+    );
+  };
+
   const handleMarkApplied = () => {
     updateJob.mutate(
       { id: job.id, data: { status: "applied" } },
@@ -240,12 +254,13 @@ export default function Kit() {
             Save for Later
           </Button>
           <Button
-            variant="ghost"
-            onClick={() => navigate(`/share/${job.id}`)}
-            className="gap-2 w-full sm:w-auto text-muted-foreground hover:text-primary"
+            variant="outline"
+            onClick={handleShare}
+            disabled={updateJob.isPending}
+            className="gap-2"
           >
             <Share2 className="w-4 h-4" />
-            Share
+            {job.isPublic ? "Copy Share Link" : "Share Kit"}
           </Button>
         </div>
       </div>

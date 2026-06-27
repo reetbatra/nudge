@@ -22,6 +22,7 @@ export const jobsTable = pgTable("jobs", {
   emailSentAt: timestamp("email_sent_at"),
   status: text("status").notNull().default("new"),
   isDemo: boolean("is_demo").notNull().default(false),
+  isPublic: boolean("is_public").notNull().default(false),
 });
 
 export const insertJobSchema = createInsertSchema(jobsTable).omit({
