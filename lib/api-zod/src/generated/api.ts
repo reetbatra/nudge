@@ -216,11 +216,8 @@ export const UpdateJobBody = zod.object({
   "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']).optional(),
   "company": zod.string().nullish(),
   "role": zod.string().nullish(),
-<<<<<<< HEAD
-  "resumeTodo": zod.string().nullish()
-=======
+  "resumeTodo": zod.string().nullish(),
   "isPublic": zod.boolean().optional()
->>>>>>> main
 })
 
 export const UpdateJobResponse = zod.object({

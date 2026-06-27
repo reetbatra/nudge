@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
-import { Copy, ArrowRight, Briefcase, FileText, Users, CheckCheck, Pencil, Check, Share2, Clock } from "lucide-react";
+import { Copy, ArrowRight, Briefcase, FileText, Users, CheckCheck, Pencil, Check, Share2, Clock, Mail } from "lucide-react";
 import { format } from "date-fns";
 
 function ResumeTodoChecklist({

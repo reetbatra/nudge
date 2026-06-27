@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import OpenAI from "openai";
 import { db } from "@workspace/db";
 import { jobsTable, sessionsTable } from "@workspace/db/schema";
-import { eq, sql } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { getOrCreateSession } from "./session";
 
 const router: IRouter = Router();
@@ -538,19 +538,12 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
     const id = String(req.params["id"]);
-<<<<<<< HEAD
-    const { status, company, role, resumeTodo } = req.body as {
+    const { status, company, role, resumeTodo, isPublic } = req.body as {
       status?: string;
       company?: string;
       role?: string;
       resumeTodo?: string;
-=======
-    const { status, company, role, isPublic } = req.body as {
-      status?: string;
-      company?: string;
-      role?: string;
       isPublic?: boolean;
->>>>>>> main
     };
 
     const existing = await db
@@ -564,19 +557,12 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
       return;
     }
 
-<<<<<<< HEAD
-    const updates: Partial<{ status: string; company: string; role: string; resumeTodo: string }> = {};
+    const updates: Partial<{ status: string; company: string; role: string; resumeTodo: string; isPublic: boolean }> = {};
     if (status) updates.status = status;
     if (company) updates.company = company;
     if (role) updates.role = role;
     if (resumeTodo !== undefined) updates.resumeTodo = resumeTodo;
-=======
-    const updates: Partial<{ status: string; company: string; role: string; isPublic: boolean }> = {};
-    if (status) updates.status = status;
-    if (company) updates.company = company;
-    if (role) updates.role = role;
     if (typeof isPublic === "boolean") updates.isPublic = isPublic;
->>>>>>> main
 
     const [updated] = await db
       .update(jobsTable)

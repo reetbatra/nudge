@@ -422,13 +422,10 @@ components:
           type: ["string", "null"]
         role:
           type: ["string", "null"]
-<<<<<<< HEAD
         resumeTodo:
           type: ["string", "null"]
-=======
         isPublic:
           type: boolean
->>>>>>> main
 
     BoardStats:
       type: object

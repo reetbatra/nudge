@@ -170,12 +170,9 @@ export interface JobUpdate {
   company?: string | null;
   /** @nullable */
   role?: string | null;
-<<<<<<< HEAD
   /** @nullable */
   resumeTodo?: string | null;
-=======
   isPublic?: boolean;
->>>>>>> main
 }
 
 export interface BoardStats {
