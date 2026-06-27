@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { randomUUID } from "crypto";
-import Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
 import { db } from "@workspace/db";
 import { jobsTable, sessionsTable } from "@workspace/db/schema";
 import { eq, and, sql } from "drizzle-orm";
@@ -10,9 +10,14 @@ const router: IRouter = Router();
 
 const FREE_KIT_LIMIT = 3;
 
-function getAnthropicClient() {
-  return new Anthropic({ apiKey: process.env["ANTHROPIC_API_KEY"] });
+function getAIClient() {
+  return new OpenAI({
+    apiKey: process.env["Z_AI_API_KEY"],
+    baseURL: "https://api.z.ai/v1",
+  });
 }
+
+const AI_MODEL = "claude-3-7-sonnet-20250219";
 
 router.get("/jobs/stats", async (req: Request, res: Response) => {
   try {
@@ -75,7 +80,7 @@ router.post("/jobs/generate", async (req: Request, res: Response) => {
       res.write(`data: ${JSON.stringify(data)}\n\n`);
     };
 
-    const anthropic = getAnthropicClient();
+    const ai = getAIClient();
 
     const parsePrompt = `You are a job opportunity parser. Extract structured information from the following job input.
 
@@ -83,7 +88,7 @@ Input: ${rawInput}
 Sent by: ${sentBy || "unknown"}
 Context: ${senderContext || "none provided"}
 
-Respond with a JSON object (no markdown) containing:
+Respond with ONLY a JSON object (no markdown, no explanation) containing:
 {
   "company": "company name",
   "role": "job title",
@@ -92,8 +97,8 @@ Respond with a JSON object (no markdown) containing:
   "sourcePlatform": "linkedin" | "twitter" | "job_site" | "text"
 }`;
 
-    const parseResponse = await anthropic.messages.create({
-      model: "claude-sonnet-4-5",
+    const parseResponse = await ai.chat.completions.create({
+      model: AI_MODEL,
       max_tokens: 500,
       messages: [{ role: "user", content: parsePrompt }],
     });
@@ -107,8 +112,9 @@ Respond with a JSON object (no markdown) containing:
     };
 
     try {
-      const text = parseResponse.content[0].type === "text" ? parseResponse.content[0].text : "{}";
-      parsed = JSON.parse(text);
+      const text = parseResponse.choices[0]?.message?.content ?? "{}";
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      parsed = JSON.parse(jsonMatch ? jsonMatch[0] : text);
     } catch {
       parsed = {
         company: "Unknown Company",
@@ -127,41 +133,39 @@ Forwarded by: ${sentBy || "a friend"}
 Their note: ${senderContext || "they thought you'd be a good fit"}
 ${parsed.contactPerson ? `Contact person: ${parsed.contactPerson}` : ""}
 
-Write a cold outreach email (3-4 short paragraphs, no fluff, genuine and specific). 
+Write a cold outreach email (3-4 short paragraphs, no fluff, genuine and specific).
 Be direct and warm. Reference ${sentBy ? sentBy : "the referral"}.
 Start writing the email immediately with "Subject:".`;
 
     let coldOutreach = "";
 
-    const stream = anthropic.messages.stream({
-      model: "claude-sonnet-4-5",
+    const stream = await ai.chat.completions.create({
+      model: AI_MODEL,
       max_tokens: 600,
+      stream: true,
       messages: [{ role: "user", content: generatePrompt }],
     });
 
     for await (const chunk of stream) {
-      if (
-        chunk.type === "content_block_delta" &&
-        chunk.delta.type === "text_delta"
-      ) {
-        coldOutreach += chunk.delta.text;
-        sendEvent({ chunk: chunk.delta.text });
+      const delta = chunk.choices[0]?.delta?.content;
+      if (delta) {
+        coldOutreach += delta;
+        sendEvent({ chunk: delta });
       }
     }
 
     const resumeTodoPrompt = `Given this job: ${parsed.role} at ${parsed.company}
 Write a concise resume todo list (3-4 bullet points, what to update/highlight). Be specific. Return only the bullet points, no intro.`;
 
-    const resumeResponse = await anthropic.messages.create({
-      model: "claude-sonnet-4-5",
+    const resumeResponse = await ai.chat.completions.create({
+      model: AI_MODEL,
       max_tokens: 300,
       messages: [{ role: "user", content: resumeTodoPrompt }],
     });
 
     const resumeTodo =
-      resumeResponse.content[0].type === "text"
-        ? resumeResponse.content[0].text
-        : "• Update your resume to highlight relevant experience";
+      resumeResponse.choices[0]?.message?.content ??
+      "• Update your resume to highlight relevant experience";
 
     const referralAsk =
       parsed.actionType === "refer" && parsed.contactPerson
@@ -326,11 +330,7 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
       return;
     }
 
-    const updates: Partial<{
-      status: string;
-      company: string;
-      role: string;
-    }> = {};
+    const updates: Partial<{ status: string; company: string; role: string }> = {};
     if (status) updates.status = status;
     if (company) updates.company = company;
     if (role) updates.role = role;
