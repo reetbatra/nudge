@@ -18,6 +18,8 @@ export interface Session {
   kitCount: number;
   isSubscribed: boolean;
   /** @nullable */
+  trialEndAt?: string | null;
+  /** @nullable */
   dodoSubscriptionId?: string | null;
 }
 
@@ -152,6 +154,8 @@ export interface JobUpdate {
   company?: string | null;
   /** @nullable */
   role?: string | null;
+  /** @nullable */
+  resumeTodo?: string | null;
 }
 
 export interface BoardStats {

@@ -242,6 +242,9 @@ components:
           type: integer
         isSubscribed:
           type: boolean
+        trialEndAt:
+          type: ["string", "null"]
+          format: date-time
         dodoSubscriptionId:
           type: ["string", "null"]
 
@@ -355,6 +358,8 @@ components:
         company:
           type: ["string", "null"]
         role:
+          type: ["string", "null"]
+        resumeTodo:
           type: ["string", "null"]
 
     BoardStats:

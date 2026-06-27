@@ -13,4 +13,6 @@ export interface JobUpdate {
   company?: string | null;
   /** @nullable */
   role?: string | null;
+  /** @nullable */
+  resumeTodo?: string | null;
 }

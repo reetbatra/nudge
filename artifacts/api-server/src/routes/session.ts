@@ -21,9 +21,12 @@ async function getOrCreateSession(req: Request, res: Response) {
   }
 
   sessionId = randomUUID();
+  const trialEndAt = new Date();
+  trialEndAt.setDate(trialEndAt.getDate() + 3);
+
   const [session] = await db
     .insert(sessionsTable)
-    .values({ id: sessionId, kitCount: 0, isSubscribed: false })
+    .values({ id: sessionId, kitCount: 0, isSubscribed: false, trialEndAt })
     .returning();
 
   res.cookie("nudge_session", sessionId, {
@@ -42,6 +45,7 @@ router.get("/session", async (req: Request, res: Response) => {
       sessionId: session.id,
       kitCount: session.kitCount,
       isSubscribed: session.isSubscribed,
+      trialEndAt: session.trialEndAt,
       dodoSubscriptionId: session.dodoSubscriptionId,
     });
   } catch (err) {

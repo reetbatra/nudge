@@ -6,6 +6,7 @@ export const sessionsTable = pgTable("sessions", {
   id: text("id").primaryKey(),
   kitCount: integer("kit_count").notNull().default(0),
   isSubscribed: boolean("is_subscribed").notNull().default(false),
+  trialEndAt: timestamp("trial_end_at"),
   dodoSubscriptionId: text("dodo_subscription_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),

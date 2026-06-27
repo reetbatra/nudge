@@ -11,5 +11,7 @@ export interface Session {
   kitCount: number;
   isSubscribed: boolean;
   /** @nullable */
+  trialEndAt?: Date | null;
+  /** @nullable */
   dodoSubscriptionId?: string | null;
 }

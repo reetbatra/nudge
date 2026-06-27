@@ -1,0 +1,14 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "UHIloUhOxA90RjYJSRA0e"
+uri = "file://artifacts/nudge/public/favicon.png"
+type = "image"
+title = "nudge favicon clean"
+
+[[generated]]
+id = "4nCIV-3LpTK3QGNKnT72V"
+uri = "file://attached_assets/og/nudge-og.png"
+type = "image"
+title = "nudge open graph social card"

@@ -6,20 +6,55 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
-import { Copy, ArrowRight, Briefcase, Mail, FileText, Users, CheckCheck } from "lucide-react";
+import { Copy, ArrowRight, Briefcase, Mail, FileText, Users, CheckCheck, Pencil, Check, Share2 } from "lucide-react";
 import { format } from "date-fns";
 
-function ResumeTodoChecklist({ text }: { text: string }) {
+function ResumeTodoChecklist({
+  text,
+  onChange,
+}: {
+  text: string;
+  onChange?: (updatedText: string) => void;
+}) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editText, setEditText] = useState(text);
+  const [checked, setChecked] = useState<Record<number, boolean>>({});
+
   const lines = text
     .split("\n")
     .map((l) => l.replace(/^[•\-*]\s*/, "").trim())
     .filter(Boolean);
 
-  const [checked, setChecked] = useState<Record<number, boolean>>({});
-
   const toggle = (i: number) =>
     setChecked((prev) => ({ ...prev, [i]: !prev[i] }));
+
+  const handleSave = () => {
+    setIsEditing(false);
+    onChange?.(editText);
+  };
+
+  if (isEditing) {
+    return (
+      <div className="space-y-3">
+        <Textarea
+          value={editText}
+          onChange={(e) => setEditText(e.target.value)}
+          className="min-h-[140px] text-sm font-mono leading-relaxed bg-white"
+          autoFocus
+        />
+        <div className="flex gap-2">
+          <Button size="sm" variant="default" onClick={handleSave} className="gap-1">
+            <Check className="w-3.5 h-3.5" /> Save
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => { setIsEditing(false); setEditText(text); }}>
+            Cancel
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <ul className="space-y-3">
@@ -131,6 +166,18 @@ export default function Kit() {
     );
   };
 
+  const handleTodoUpdate = (updatedText: string) => {
+    updateJob.mutate(
+      { id: job.id, data: { resumeTodo: updatedText } },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(job.id) });
+          toast({ title: "Resume to-do updated" });
+        },
+      }
+    );
+  };
+
   const actionLabel: Record<string, string> = {
     apply: "Apply",
     connect: "Connect",
@@ -165,11 +212,11 @@ export default function Kit() {
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3 shrink-0">
+        <div className="flex flex-col sm:flex-row gap-3 shrink-0 w-full md:w-auto">
           <Button
             onClick={handleMarkApplied}
             disabled={updateJob.isPending || job.status === "applied"}
-            className="gap-2"
+            className="gap-2 w-full sm:w-auto"
           >
             <CheckCheck className="w-4 h-4" />
             Mark as Applied
@@ -178,10 +225,18 @@ export default function Kit() {
             variant="outline"
             onClick={handleSaveForLater}
             disabled={updateJob.isPending}
-            className="gap-2"
+            className="gap-2 w-full sm:w-auto"
           >
             <ArrowRight className="w-4 h-4" />
             Save for Later
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => navigate(`/share/${job.id}`)}
+            className="gap-2 w-full sm:w-auto text-muted-foreground hover:text-primary"
+          >
+            <Share2 className="w-4 h-4" />
+            Share
           </Button>
         </div>
       </div>
@@ -243,16 +298,18 @@ export default function Kit() {
               <FileText className="w-5 h-5 text-purple-500" />
               Resume To-Do
             </CardTitle>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleCopy(job.resumeTodo, "Resume to-do")}
-            >
-              <Copy className="w-4 h-4 mr-2" /> Copy
-            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => handleCopy(job.resumeTodo, "Resume to-do")}
+              >
+                <Copy className="w-4 h-4 mr-1" /> Copy
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="pt-6">
-            <ResumeTodoChecklist text={job.resumeTodo} />
+            <ResumeTodoChecklist text={job.resumeTodo} onChange={handleTodoUpdate} />
           </CardContent>
         </Card>
 

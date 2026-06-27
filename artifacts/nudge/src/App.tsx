@@ -8,6 +8,7 @@ import { Header } from "@/components/layout/Header";
 import Dump from "@/pages/Dump";
 import Loading from "@/pages/Loading";
 import Kit from "@/pages/Kit";
+import Share from "@/pages/Share";
 import Board from "@/pages/Board";
 import Paywall from "@/pages/Paywall";
 import NotFound from "@/pages/not-found";
@@ -23,6 +24,7 @@ function Router() {
           <Route path="/" component={Dump} />
           <Route path="/loading" component={Loading} />
           <Route path="/kit/:id" component={Kit} />
+          <Route path="/share/:id" component={Share} />
           <Route path="/board" component={Board} />
           <Route path="/paywall" component={Paywall} />
           <Route component={NotFound} />

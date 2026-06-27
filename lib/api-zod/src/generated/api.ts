@@ -23,6 +23,7 @@ export const GetSessionResponse = zod.object({
   "sessionId": zod.string(),
   "kitCount": zod.number(),
   "isSubscribed": zod.boolean(),
+  "trialEndAt": zod.coerce.date().nullish(),
   "dodoSubscriptionId": zod.string().nullish()
 })
 
@@ -169,7 +170,8 @@ export const UpdateJobParams = zod.object({
 export const UpdateJobBody = zod.object({
   "status": zod.enum(['new', 'in_progress', 'applied', 'following_up', 'done']).optional(),
   "company": zod.string().nullish(),
-  "role": zod.string().nullish()
+  "role": zod.string().nullish(),
+  "resumeTodo": zod.string().nullish()
 })
 
 export const UpdateJobResponse = zod.object({
@@ -203,6 +205,7 @@ export const CreateSubscriptionResponse = zod.object({
   "sessionId": zod.string(),
   "kitCount": zod.number(),
   "isSubscribed": zod.boolean(),
+  "trialEndAt": zod.coerce.date().nullish(),
   "dodoSubscriptionId": zod.string().nullish()
 })
 

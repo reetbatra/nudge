@@ -7,9 +7,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Briefcase, Send, UserRound, Zap, Lock } from "lucide-react";
+import { Briefcase, Send, UserRound, Zap, Lock, Gift } from "lucide-react";
 
 const FREE_KIT_LIMIT = 3;
+
+function formatTrialEnd(dateStr: string | null | undefined): string {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  const now = new Date();
+  const hours = Math.ceil((d.getTime() - now.getTime()) / (1000 * 60 * 60));
+  if (hours <= 0) return "";
+  if (hours < 24) return `${hours}h left`;
+  const days = Math.ceil(hours / 24);
+  return `${days}d left`;
+}
 
 export default function Dump() {
   const [, navigate] = useLocation();
@@ -24,8 +35,10 @@ export default function Dump() {
 
   const kitCount = session?.kitCount ?? 0;
   const isSubscribed = session?.isSubscribed ?? false;
+  const trialEndAt = session?.trialEndAt;
+  const isInTrial = !!trialEndAt && new Date(trialEndAt) > new Date();
   const kitsLeft = Math.max(0, FREE_KIT_LIMIT - kitCount);
-  const atLimit = kitCount >= FREE_KIT_LIMIT && !isSubscribed;
+  const atLimit = kitCount >= FREE_KIT_LIMIT && !isSubscribed && !isInTrial;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,7 +59,19 @@ export default function Dump() {
         </p>
       </div>
 
-      {!isSubscribed && !isLoading && kitCount > 0 && (
+      {isInTrial && !isSubscribed && (
+        <div className="mb-6 rounded-lg px-5 py-4 flex items-center justify-between gap-4 border bg-green-50 border-green-200 text-green-800">
+          <div className="flex items-center gap-3">
+            <Gift className="w-5 h-5 shrink-0 text-green-600" />
+            <span className="text-sm font-medium">
+              Free trial active — {formatTrialEnd(trialEndAt)}
+            </span>
+          </div>
+          <span className="text-sm font-semibold">Unlimited kits</span>
+        </div>
+      )}
+
+      {!isSubscribed && !isLoading && !isInTrial && kitCount > 0 && (
         <div
           className={`mb-6 rounded-lg px-5 py-4 flex items-center justify-between gap-4 border ${
             atLimit

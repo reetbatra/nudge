@@ -239,7 +239,10 @@ router.post("/jobs/generate", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
 
-    if (session.kitCount >= FREE_KIT_LIMIT && !session.isSubscribed) {
+    const isInTrial = !!session.trialEndAt && new Date(session.trialEndAt) > new Date();
+    const canGenerate = isInTrial || session.isSubscribed || session.kitCount < FREE_KIT_LIMIT;
+
+    if (!canGenerate) {
       res.status(402).json({ error: "Kit limit reached. Subscribe to continue." });
       return;
     }
@@ -431,11 +434,19 @@ router.get("/jobs/:id", async (req: Request, res: Response) => {
     const session = await getOrCreateSession(req, res);
     const id = String(req.params["id"]);
 
-    const rows = await db
+    let rows = await db
       .select()
       .from(jobsTable)
       .where(and(eq(jobsTable.id, id), eq(jobsTable.sessionId, session.id)))
       .limit(1);
+
+    if (rows.length === 0) {
+      rows = await db
+        .select()
+        .from(jobsTable)
+        .where(and(eq(jobsTable.id, id), eq(jobsTable.sessionId, DEMO_SESSION_ID)))
+        .limit(1);
+    }
 
     if (rows.length === 0) {
       res.status(404).json({ error: "Job not found" });
@@ -452,10 +463,11 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
     const id = String(req.params["id"]);
-    const { status, company, role } = req.body as {
+    const { status, company, role, resumeTodo } = req.body as {
       status?: string;
       company?: string;
       role?: string;
+      resumeTodo?: string;
     };
 
     const existing = await db
@@ -469,10 +481,11 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
       return;
     }
 
-    const updates: Partial<{ status: string; company: string; role: string }> = {};
+    const updates: Partial<{ status: string; company: string; role: string; resumeTodo: string }> = {};
     if (status) updates.status = status;
     if (company) updates.company = company;
     if (role) updates.role = role;
+    if (resumeTodo !== undefined) updates.resumeTodo = resumeTodo;
 
     const [updated] = await db
       .update(jobsTable)
