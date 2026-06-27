@@ -68,7 +68,7 @@ export function Dump() {
               fontSize: 16, fontWeight: 300, color: T.textSecondary,
               lineHeight: 1.7, maxWidth: 360, marginBottom: 32, marginTop: 0,
             }}>
-              Paste anything they sent — a link, tweet, or WhatsApp forward. Get a ready-to-send outreach kit in 30 seconds.
+              Paste anything they sent. A link, tweet, or WhatsApp forward. Get a ready-to-send outreach kit in 30 seconds.
             </p>
             <p style={{ fontSize: 12, color: "#C8C3BB", margin: 0 }}>
               <span>LinkedIn</span>

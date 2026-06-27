@@ -202,12 +202,12 @@ export default function Kit() {
           <div className="text-lg text-muted-foreground flex items-center gap-2">
             <Briefcase className="w-5 h-5" />
             {job.company}
-            {job.contactPerson ? ` — ${job.contactPerson}` : ""}
+            {job.contactPerson ? ` . ${job.contactPerson}` : ""}
           </div>
           {job.sentBy && (
             <p className="text-sm text-muted-foreground mt-1">
               Forwarded by <span className="font-medium text-foreground">{job.sentBy}</span>
-              {job.senderContext ? ` — "${job.senderContext}"` : ""}
+              {job.senderContext ? ` said "${job.senderContext}"` : ""}
             </p>
           )}
         </div>

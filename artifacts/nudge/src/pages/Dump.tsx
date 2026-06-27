@@ -64,7 +64,7 @@ export default function Dump() {
           <div className="flex items-center gap-3">
             <Gift className="w-5 h-5 shrink-0 text-green-600" />
             <span className="text-sm font-medium">
-              Free trial active — {formatTrialEnd(trialEndAt)}
+              Free trial active. {formatTrialEnd(trialEndAt)}
             </span>
           </div>
           <span className="text-sm font-semibold">Unlimited kits</span>
@@ -96,7 +96,7 @@ export default function Dump() {
             variant={atLimit ? "destructive" : "outline"}
             onClick={() => navigate("/paywall")}
           >
-            {atLimit ? "Subscribe to continue" : "Go unlimited — ₹49/mo"}
+            {atLimit ? "Subscribe to continue" : "Go unlimited at ₹49/mo"}
           </Button>
         </div>
       )}

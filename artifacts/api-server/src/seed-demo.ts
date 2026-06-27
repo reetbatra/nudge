@@ -15,7 +15,7 @@ const DEMO_JOBS = [
     role: "Senior DevRel Engineer",
     actionType: "refer",
     contactPerson: "Harkirat Singh",
-    coldOutreach: `Subject: Senior DevRel Engineer @ Dodo Payments — Excited to Connect
+    coldOutreach: `Subject: Senior DevRel Engineer @ Dodo Payments. Excited to Connect
 
 Hi,
 
@@ -27,7 +27,7 @@ I'd love a quick 20-minute call to learn more about the team and share how I can
 
 Looking forward to connecting,
 [Your Name]`,
-    referralAsk: `Hey Harkirat, thanks so much for thinking of me for the DevRel role at Dodo Payments! I'm genuinely excited about it. Would you be up for a quick referral? I'll send you my resume and a short note you can forward to the hiring team — should take you 2 minutes max.`,
+    referralAsk: `Hey Harkirat, thanks so much for thinking of me for the DevRel role at Dodo Payments! I'm genuinely excited about it. Would you be up for a quick referral? I'll send you my resume and a short note you can forward to the hiring team. Should take you 2 minutes max.`,
     resumeTodo: `• Highlight your developer community growth metrics (Discord members, GitHub stars, event attendees)
 • Add a "Technical Writing" section linking to your top 3 blog posts or tutorials
 • Emphasise any API documentation or SDK work you've shipped
@@ -38,7 +38,7 @@ Looking forward to connecting,
   {
     id: "demo-job-002",
     rawInput:
-      "Check this out — Anthropic is hiring a Developer Experience Engineer. You'd kill it. https://anthropic.com/careers",
+      "Check this out. Anthropic is hiring a Developer Experience Engineer. You'd kill it. https://anthropic.com/careers",
     sourcePlatform: "text",
     sentBy: "Priya",
     senderContext: "you'd kill it here",
@@ -46,13 +46,13 @@ Looking forward to connecting,
     role: "Developer Experience Engineer",
     actionType: "apply",
     contactPerson: null,
-    coldOutreach: `Subject: Developer Experience Engineer @ Anthropic — Application from [Your Name]
+    coldOutreach: `Subject: Developer Experience Engineer @ Anthropic. Application from [Your Name]
 
 Hi Anthropic Team,
 
 A close friend, Priya, pointed me to the Developer Experience Engineer role at Anthropic and I couldn't pass up the chance to reach out directly.
 
-I'm deeply invested in making AI tools accessible and intuitive for developers. My background spans SDK design, developer onboarding flows, and technical writing — exactly the kind of work that makes or breaks developer adoption.
+I'm deeply invested in making AI tools accessible and intuitive for developers. My background spans SDK design, developer onboarding flows, and technical writing. Exactly the kind of work that makes or breaks developer adoption.
 
 What draws me to Anthropic specifically is the rigorous approach to safety alongside building tools people actually use. I want to be part of a team that holds both of those values simultaneously.
 
@@ -78,13 +78,13 @@ Best,
     role: "Protocol Developer Relations",
     actionType: "connect",
     contactPerson: null,
-    coldOutreach: `Subject: Protocol DevRel @ Polygon — Let's Connect
+    coldOutreach: `Subject: Protocol DevRel @ Polygon. Let's Connect
 
 Hi,
 
 0xSiddharth flagged the Protocol Developer Relations role at Polygon and I wanted to reach out directly before applying through the portal.
 
-I've been building in the web3 space for the past two years — from running developer workshops on L2 scaling to writing technical guides on ZK rollups. Polygon's mission to scale Ethereum without compromising decentralisation is exactly where I want to be focusing my energy.
+I've been building in the web3 space for the past two years. From running developer workshops on L2 scaling to writing technical guides on ZK rollups. Polygon's mission to scale Ethereum without compromising decentralisation is exactly where I want to be focusing my energy.
 
 I'd love to hear what the team is prioritising for the next 12 months and share how my background maps to those goals.
 
@@ -102,7 +102,7 @@ Would a 15-minute call work?
   {
     id: "demo-job-004",
     rawInput:
-      "ZKX is hiring a Protocol Developer Advocate — you'd be insane for this role. Check it out!",
+      "ZKX is hiring a Protocol Developer Advocate. You'd be insane for this role. Check it out!",
     sourcePlatform: "twitter",
     sentBy: "0xSiddharth",
     senderContext: "you'd be insane for this role",
@@ -110,15 +110,15 @@ Would a 15-minute call work?
     role: "Protocol Developer Advocate",
     actionType: "apply",
     contactPerson: null,
-    coldOutreach: `Subject: Protocol Developer Advocate @ ZKX — Let's Connect
+    coldOutreach: `Subject: Protocol Developer Advocate @ ZKX. Let's Connect
 
 Hi ZKX Team,
 
 0xSiddharth flagged the Protocol Developer Advocate role and I couldn't not reach out.
 
-I've been deep in the ZK space for two years — running workshops on zero-knowledge proofs, writing technical breakdowns of STARK vs SNARK tradeoffs, and building on-chain on StarkNet. ZKX's bet on permissionless derivatives trading underpinned by ZK proofs is exactly the direction I believe the ecosystem needs to go.
+I've been deep in the ZK space for two years. Running workshops on zero-knowledge proofs, writing technical breakdowns of STARK vs SNARK tradeoffs, and building on-chain on StarkNet. ZKX's bet on permissionless derivatives trading underpinned by ZK proofs is exactly the direction I believe the ecosystem needs to go.
 
-I want to help developers understand and build on the ZKX protocol. Whether that's writing explainer docs, running hackathon workshops, or creating video breakdowns of the architecture — I'm ready to hit the ground running.
+I want to help developers understand and build on the ZKX protocol. Whether that's writing explainer docs, running hackathon workshops, or creating video breakdowns of the architecture, I'm ready to hit the ground running.
 
 Would love 15 minutes to connect.
 
@@ -146,17 +146,17 @@ Would love 15 minutes to connect.
 
 Hi,
 
-My friend Aakash sent me the Developer Experience Engineer role at Linear and honestly — it felt written for me.
+My friend Aakash sent me the Developer Experience Engineer role at Linear and honestly, it felt written for me.
 
 I'm a power Linear user who has built internal tooling on top of the Linear API. The product has the best keyboard-first UX I've encountered in any SaaS, and I find myself evangelising it to every engineering team I work with.
 
-Beyond personal use, I have two years of experience building developer SDKs, writing technical documentation that developers actually read, and running integration workshops. I want to work on tools that developers love — and Linear is at the top of that list.
+Beyond personal use, I have two years of experience building developer SDKs, writing technical documentation that developers actually read, and running integration workshops. I want to work on tools that developers love. Linear is at the top of that list.
 
 Happy to share a portfolio or hop on a call.
 
 [Your Name]`,
     referralAsk: null,
-    resumeTodo: `• Lead with your Linear API integration project — include what the integration does and why
+    resumeTodo: `• Lead with your Linear API integration project. Include what the integration does and why
 • Add "Developer Tooling" as a skills section (REST APIs, webhooks, OAuth flows, SDKs)
 • Highlight any documentation you've written that developers actively use (link it)
 • Include keyboard-shortcut or productivity tooling projects as differentiators`,
@@ -168,7 +168,7 @@ Happy to share a portfolio or hop on a call.
     rawInput: "https://careers.coinbase.com/jobs/senior-software-engineer-developer-platform",
     sourcePlatform: "linkedin",
     sentBy: "Rohan",
-    senderContext: "Coinbase dev platform team is growing fast — you should apply",
+    senderContext: "Coinbase dev platform team is growing fast. You should apply",
     company: "Coinbase",
     role: "Senior Software Engineer, Developer Platform",
     actionType: "apply",
@@ -177,7 +177,7 @@ Happy to share a portfolio or hop on a call.
 
 Hi Coinbase Team,
 
-Rohan forwarded me the Developer Platform role at Coinbase and I had to reach out directly. I've been building developer-facing infrastructure for the past four years — APIs, SDKs, CLI tools, and internal platforms that help engineers ship faster.
+Rohan forwarded me the Developer Platform role at Coinbase and I had to reach out directly. I've been building developer-facing infrastructure for the past four years. APIs, SDKs, CLI tools, and internal platforms that help engineers ship faster.
 
 What excites me about Coinbase's Developer Platform is the scale. Supporting thousands of external developers building on Base while maintaining reliability and great DX is the exact challenge I want to take on next.
 
@@ -195,7 +195,7 @@ Looking forward,
   },
   {
     id: "demo-job-007",
-    rawInput: "Notion is hiring a Developer Advocate. They want someone who can write AND code — that's literally you.",
+    rawInput: "Notion is hiring a Developer Advocate. They want someone who can write AND code. That's literally you.",
     sourcePlatform: "text",
     sentBy: "Ananya",
     senderContext: "that's literally you",
@@ -203,11 +203,11 @@ Looking forward,
     role: "Developer Advocate",
     actionType: "refer",
     contactPerson: "Ananya Sharma",
-    coldOutreach: `Subject: Developer Advocate @ Notion — Application from [Your Name]
+    coldOutreach: `Subject: Developer Advocate @ Notion. Application from [Your Name]
 
 Hi Notion Team,
 
-Ananya Sharma pointed me to the Developer Advocate role at Notion and I couldn't be more excited. I've been a Notion power user for years — my entire content calendar, documentation workflow, and team wiki lives in it.
+Ananya Sharma pointed me to the Developer Advocate role at Notion and I couldn't be more excited. I've been a Notion power user for years. My entire content calendar, documentation workflow, and team wiki lives in it.
 
 Beyond being a fan, I've spent the last three years straddling engineering and content: shipping SDK features by day, writing technical tutorials and running workshops by night. Notion's API and the developer community around it is growing fast, and I want to be part of that story.
 
@@ -215,9 +215,9 @@ I'd love to show you what I've built. Can we find 20 minutes?
 
 Best,
 [Your Name]`,
-    referralAsk: `Hey Ananya! You were totally right — the Notion DevAdvocate role feels written for me. Would you mind putting in a referral? I can send over my resume + a quick blurb for the hiring manager. It'll take you literally 60 seconds. No pressure at all though!`,
+    referralAsk: `Hey Ananya! You were totally right. The Notion DevAdvocate role feels written for me. Would you mind putting in a referral? I can send over my resume + a quick blurb for the hiring manager. It'll take you literally 60 seconds. No pressure at all though!`,
     resumeTodo: `• Create a "Developer Advocacy & Content" section listing top 5 pieces with view/engagement stats
-• Add Notion API projects you've built (even personal ones — link the templates)
+• Add Notion API projects you've built (even personal ones, link the templates)
 • Highlight bilingual content skills if applicable (Hinglish/English developer content)
 • Include any community metrics: newsletter subscribers, YouTube views, workshop attendees`,
     status: "in_progress",
@@ -237,7 +237,7 @@ Best,
 
 Hi Stripe Docs Team,
 
-Vikram sent me the Technical Writer role on your Developer Docs team and I immediately knew I had to apply. Stripe's documentation is the gold standard for developer-facing content — clear, comprehensive, and genuinely helpful. That's the bar I hold myself to.
+Vikram sent me the Technical Writer role on your Developer Docs team and I immediately knew I had to apply. Stripe's documentation is the gold standard for developer-facing content. Clear, comprehensive, and genuinely helpful. That's the bar I hold myself to.
 
 I've spent the last four years writing technical documentation that developers actually use: API references, integration guides, SDK docs, and migration playbooks. My work has directly reduced support tickets and shortened developer onboarding time at two startups.
 
@@ -263,11 +263,11 @@ Best,
     role: "Developer Experience Lead",
     actionType: "connect",
     contactPerson: null,
-    coldOutreach: `Subject: Developer Experience Lead @ Supabase — Let's Connect
+    coldOutreach: `Subject: Developer Experience Lead @ Supabase. Let's Connect
 
 Hi Supabase Team,
 
-Siddharth flagged the DevEx Lead role at Supabase and it immediately caught my attention. I've been following Supabase since the early days — the "open-source Firebase alternative" positioning, the community-first approach, and the relentless focus on developer happiness.
+Siddharth flagged the DevEx Lead role at Supabase and it immediately caught my attention. I've been following Supabase since the early days. The "open-source Firebase alternative" positioning, the community-first approach, and the relentless focus on developer happiness.
 
 I've led DevEx initiatives at two companies: built CLI tooling that reduced setup time by 80%, created onboarding flows that improved week-1 retention, and established feedback loops between developers and product teams.
 
@@ -278,14 +278,14 @@ Best,
     referralAsk: null,
     resumeTodo: `• Lead with DevEx leadership: teams managed, initiatives led, metrics improved (adoption, NPS, time-to-first-value)
 • Highlight open-source contributions with stars/forks/usage stats
-• Add PostgreSQL expertise prominently — extensions, Row Level Security, realtime subscriptions
+• Add PostgreSQL expertise prominently. Extensions, Row Level Security, realtime subscriptions
 • Include any experience with community-led growth (Discord, GitHub Discussions, conferences)`,
     status: "following_up",
     isDemo: true,
   },
   {
     id: "demo-job-010",
-    rawInput: "Vercel is looking for a Solutions Engineer. You know Next.js inside out — this is perfect.",
+    rawInput: "Vercel is looking for a Solutions Engineer. You know Next.js inside out. This is perfect.",
     sourcePlatform: "text",
     sentBy: "Neha",
     senderContext: "this is perfect",
@@ -293,19 +293,19 @@ Best,
     role: "Solutions Engineer",
     actionType: "refer",
     contactPerson: "Neha Gupta",
-    coldOutreach: `Subject: Solutions Engineer @ Vercel — Application from [Your Name]
+    coldOutreach: `Subject: Solutions Engineer @ Vercel. Application from [Your Name]
 
 Hi Vercel Team,
 
-Neha Gupta sent me the Solutions Engineer role and honestly — this feels like the perfect next step. I've been building with Next.js since the v9 days, deployed dozens of projects on Vercel, and helped multiple teams migrate to the platform.
+Neha Gupta sent me the Solutions Engineer role and honestly, this feels like the perfect next step. I've been building with Next.js since the v9 days, deployed dozens of projects on Vercel, and helped multiple teams migrate to the platform.
 
 What I love about Solutions Engineering is the mix of deep technical knowledge and customer-facing problem solving. I've spent the last three years doing exactly that: helping engineering teams adopt new tools, debug complex deployments, and optimise performance.
 
-I want to do that at the platform level — helping the best engineering teams in the world ship faster with Vercel. Can we talk?
+I want to do that at the platform level. Helping the best engineering teams in the world ship faster with Vercel. Can we talk?
 
 Best,
 [Your Name]`,
-    referralAsk: `Hey Neha! The Vercel Solutions Engineer role is exactly what I'm looking for. Would you be open to referring me? I can send over my resume + a short note about why I'm a fit. It'll take 2 minutes max — really appreciate it!`,
+    referralAsk: `Hey Neha! The Vercel Solutions Engineer role is exactly what I'm looking for. Would you be open to referring me? I can send over my resume + a short note about why I'm a fit. It'll take 2 minutes max. Really appreciate it!`,
     resumeTodo: `• "Solutions Engineering" section with specific outcomes: migrations led, performance gains achieved, customer satisfaction scores
 • Add a "Next.js & Vercel" skills cluster: ISR, Edge Functions, middleware, analytics, CLI
 • Include any customer-facing or pre-sales experience (even internal stakeholders count)

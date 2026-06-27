@@ -107,7 +107,7 @@ export default function Paywall() {
       {isInTrial && (
         <div className="mb-6 rounded-lg px-5 py-3 flex items-center gap-3 border bg-green-50 border-green-200 text-green-800">
           <Gift className="w-5 h-5 shrink-0 text-green-600" />
-          <span className="text-sm font-medium">Free trial active — unlimited kits right now</span>
+          <span className="text-sm font-medium">Free trial active. Unlimited kits right now.</span>
         </div>
       )}
 

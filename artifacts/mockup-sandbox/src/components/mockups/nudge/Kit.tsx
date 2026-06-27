@@ -31,17 +31,17 @@ const css = `
 
 const FULL_OUTREACH = `Hi Raahul,
 
-I came across the Senior DevRel opening at Dodo Payments — it's exactly where I've been building toward. I've shipped developer documentation and API tutorials for fintech platforms, run live workshops at PyCon India (450 attendees), and built a community of ~3k developers around payment infrastructure tooling.
+I came across the Senior DevRel opening at Dodo Payments. It's exactly where I've been building toward. I've shipped developer documentation and API tutorials for fintech platforms, run live workshops at PyCon India (450 attendees), and built a community of ~3k developers around payment infrastructure tooling.
 
 Dodo's approach to developer experience genuinely stands out. Happy to share specifics.
 
 Worth a 20-minute call?
 
-— Reet`;
+. Reet`;
 
-const REFERRAL = `Hey Harkirat — appreciate the nudge on the Dodo DevRel role. Would you be open to putting in a quick word with the hiring team? Even a one-liner would help a lot.
+const REFERRAL = `Hey Harkirat. Appreciate the nudge on the Dodo DevRel role. Would you be open to putting in a quick word with the hiring team? Even a one-liner would help a lot.
 
-No pressure at all if timing's off — just thought I'd ask since you were kind enough to share it.`;
+No pressure at all if timing's off. Just thought I'd ask since you were kind enough to share it.`;
 
 function Nav() {
   return (

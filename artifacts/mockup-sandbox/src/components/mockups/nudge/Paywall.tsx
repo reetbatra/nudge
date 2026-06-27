@@ -58,7 +58,7 @@ export function Paywall() {
             fontSize: 16, fontWeight: 300, color: T.textSecondary,
             lineHeight: 1.65, marginBottom: 36, marginTop: 0,
           }}>
-            Unlock unlimited kits, board tracking, and follow-up reminders — for the cost of one coffee a month.
+            Unlock unlimited kits, board tracking, and follow-up reminders for the cost of one coffee a month.
           </p>
 
           {/* Pricing card */}

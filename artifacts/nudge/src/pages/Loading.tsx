@@ -244,7 +244,7 @@ export default function Loading() {
       )}
 
       <h2 className="text-3xl font-serif font-bold text-foreground mb-3">
-        {stage === "done" ? "Done — navigating to your kit" : "Brewing your outreach..."}
+        {stage === "done" ? "Done! Taking you to your kit" : "Brewing your outreach..."}
       </h2>
 
       <div className="flex items-center gap-2 mb-10 flex-wrap justify-center">
