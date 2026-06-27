@@ -86,12 +86,12 @@ export default function Paywall() {
   const kitsRemaining = Math.max(0, 3 - kitsUsed);
 
   return (
-    <div className="container mx-auto max-w-xl px-4 py-16 md:py-24">
-      <div className="text-center mb-10">
-        <div className="inline-flex items-center justify-center p-3 bg-primary/10 rounded-full mb-6">
-          <LockKeyhole className="w-8 h-8 text-primary" />
+    <div className="container mx-auto max-w-xl px-4 py-12 sm:py-16 md:py-24">
+      <div className="text-center mb-8 sm:mb-10">
+        <div className="inline-flex items-center justify-center p-3 bg-primary/10 rounded-full mb-4 sm:mb-6">
+          <LockKeyhole className="w-7 h-7 sm:w-8 sm:h-8 text-primary" />
         </div>
-        <h1 className="text-3xl md:text-4xl font-serif font-bold text-foreground mb-4">
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-serif font-bold text-foreground mb-3 sm:mb-4">
           Unlock Unlimited Kits
         </h1>
         <p className="text-base md:text-lg text-muted-foreground max-w-md mx-auto">

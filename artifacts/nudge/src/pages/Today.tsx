@@ -172,23 +172,23 @@ export default function Today() {
   return (
     <div className="container mx-auto max-w-3xl px-4 py-8">
       {/* Page header */}
-      <div className="mb-6 text-center">
+      <div className="mb-4 sm:mb-6 text-center">
         <Badge
           variant="secondary"
-          className="uppercase tracking-wider text-xs bg-primary/10 text-primary border-primary/20 mb-3"
+          className="uppercase tracking-wider text-xs bg-primary/10 text-primary border-primary/20 mb-2 sm:mb-3"
         >
           Today's Nudge
         </Badge>
-        <h1 className="text-2xl font-serif font-bold text-foreground">
+        <h1 className="text-xl sm:text-2xl font-serif font-bold text-foreground">
           This is your job for today.
         </h1>
-        <p className="text-muted-foreground mt-1 text-sm">
+        <p className="text-muted-foreground mt-1 text-xs sm:text-sm">
           One card. One action. Done for the day.
         </p>
       </div>
 
       {/* Single job card */}
-      <Card className="shadow-lg border-primary/10 mb-8">
+      <Card className="shadow-lg border-primary/10 mb-6 sm:mb-8">
         <CardHeader className="pb-4">
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1 min-w-0">
@@ -293,7 +293,7 @@ export default function Today() {
       </Card>
 
       {/* Action buttons */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
         <Button
           onClick={handleMarkApplied}
           disabled={updateJob.isPending}
@@ -327,8 +327,8 @@ export default function Today() {
 
       {/* Pass dialog inline */}
       {showPass && (
-        <Card className="mt-6 border-destructive/20">
-          <CardHeader>
+        <Card className="mt-4 sm:mt-6 border-destructive/20">
+          <CardHeader className="pb-3">
             <CardTitle className="text-base font-serif">
               Pass on this opportunity
             </CardTitle>
@@ -346,7 +346,7 @@ export default function Today() {
               onChange={(e) => setPassMessage(e.target.value)}
               className="min-h-[100px] text-sm"
             />
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <Button
                 variant="destructive"
                 onClick={handlePass}
@@ -359,6 +359,7 @@ export default function Today() {
               <Button
                 variant="ghost"
                 onClick={() => setShowPass(false)}
+                className="w-full sm:w-auto"
               >
                 Cancel
               </Button>

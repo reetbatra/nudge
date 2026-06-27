@@ -422,14 +422,14 @@ export default function Loading() {
   }
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-24 flex flex-col items-center">
+    <div className="container mx-auto max-w-3xl px-4 py-16 sm:py-24 flex flex-col items-center">
       {stage === "done" ? (
-        <CheckCircle2 className="w-12 h-12 text-primary mb-8" />
+        <CheckCircle2 className="w-10 h-10 sm:w-12 sm:h-12 text-primary mb-6 sm:mb-8" />
       ) : (
-        <Loader2 className="w-12 h-12 text-primary animate-spin mb-8" />
+        <Loader2 className="w-10 h-10 sm:w-12 sm:h-12 text-primary animate-spin mb-6 sm:mb-8" />
       )}
 
-      <h2 className="text-3xl font-serif font-bold text-foreground mb-3">
+      <h2 className="text-xl sm:text-3xl font-serif font-bold text-foreground mb-3 text-center">
         {stage === "done"
           ? batchMode
             ? `${batchDone} kit${batchDone > 1 ? "s" : ""} created!`

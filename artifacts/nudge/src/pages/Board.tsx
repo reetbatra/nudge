@@ -159,45 +159,45 @@ export default function Board() {
   );
 
   return (
-    <div className="p-6 h-[calc(100vh-4rem)] flex flex-col">
+    <div className="p-3 sm:p-6 h-[calc(100vh-4rem)] flex flex-col">
       {/* Header with win counters */}
-      <div className="mb-6 flex items-center justify-between flex-wrap gap-4">
+      <div className="mb-4 sm:mb-6 flex items-start sm:items-center justify-between flex-wrap gap-3 sm:gap-4">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-foreground">
+          <h1 className="text-xl sm:text-3xl font-serif font-bold text-foreground">
             Activation Board
           </h1>
-          <p className="text-muted-foreground mt-1">
+          <p className="text-muted-foreground mt-1 text-sm sm:text-base">
             Track your job applications and follow-ups.
           </p>
         </div>
 
         {/* Win counters */}
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-green-50 border border-green-200">
-            <Send className="w-4 h-4 text-green-600" />
-            <span className="text-sm font-semibold text-green-800">
+        <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg bg-green-50 border border-green-200">
+            <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-green-600" />
+            <span className="text-xs sm:text-sm font-semibold text-green-800">
               {stats?.applicationsThisMonth ?? 0} applied
             </span>
-            <span className="text-xs text-green-600">this month</span>
+            <span className="text-[10px] sm:text-xs text-green-600 hidden sm:inline">this month</span>
           </div>
-          <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-blue-50 border border-blue-200">
-            <MessageSquare className="w-4 h-4 text-blue-600" />
-            <span className="text-sm font-semibold text-blue-800">
+          <div className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg bg-blue-50 border border-blue-200">
+            <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600" />
+            <span className="text-xs sm:text-sm font-semibold text-blue-800">
               {stats?.outreachThisMonth ?? 0} outreach
             </span>
-            <span className="text-xs text-blue-600">this month</span>
+            <span className="text-[10px] sm:text-xs text-blue-600 hidden sm:inline">this month</span>
           </div>
-          <div className="text-sm font-medium text-muted-foreground">
+          <div className="text-xs sm:text-sm font-medium text-muted-foreground">
             Total: <span className="text-foreground">{stats?.total ?? jobs.length ?? 0}</span>
           </div>
         </div>
       </div>
 
-      <div className="flex gap-6 overflow-x-auto pb-4 flex-1">
+      <div className="flex gap-3 sm:gap-6 overflow-x-auto pb-4 flex-1 -mx-3 px-3 sm:mx-0 sm:px-0">
         {COLUMNS.map((col) => (
           <div
             key={col.id}
-            className="flex-shrink-0 w-80 flex flex-col bg-muted/30 rounded-xl p-4 border border-border/50"
+            className="flex-shrink-0 w-[280px] sm:w-80 flex flex-col bg-muted/30 rounded-xl p-3 sm:p-4 border border-border/50"
           >
             <div className="flex items-center justify-between mb-4 px-1">
               <div className="flex items-center gap-2">
@@ -303,8 +303,8 @@ export default function Board() {
 
       {/* Quick-create dialog */}
       {showCreate && (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-background rounded-xl shadow-2xl max-w-md w-full p-6 border border-border">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-background rounded-xl shadow-2xl max-w-md w-full p-4 sm:p-6 border border-border max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-serif font-bold text-foreground">
                 Add card to {COLUMNS.find((c) => c.id === createStatus)?.label}

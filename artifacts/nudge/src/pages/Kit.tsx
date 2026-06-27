@@ -257,11 +257,11 @@ export default function Kit() {
   };
 
   return (
-    <div className="container mx-auto max-w-4xl px-4 py-10">
-      <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 mb-10">
+    <div className="container mx-auto max-w-4xl px-3 sm:px-4 py-6 sm:py-10">
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 sm:gap-6 mb-6 sm:mb-10">
         <div>
-          <div className="flex items-center gap-3 mb-2 flex-wrap">
-            <h1 className="text-3xl font-serif font-bold text-foreground">
+          <div className="flex items-center gap-2 sm:gap-3 mb-2 flex-wrap">
+            <h1 className="text-xl sm:text-3xl font-serif font-bold text-foreground">
               {job.role}
             </h1>
             <Badge
@@ -284,7 +284,7 @@ export default function Kit() {
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3 shrink-0 w-full md:w-auto">
+        <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 shrink-0 w-full md:w-auto">
           <Button
             onClick={handleMarkApplied}
             disabled={updateJob.isPending || job.status === "applied"}
@@ -306,7 +306,7 @@ export default function Kit() {
             variant="outline"
             onClick={handleShare}
             disabled={updateJob.isPending}
-            className="gap-2"
+            className="gap-2 w-full sm:w-auto"
           >
             <Share2 className="w-4 h-4" />
             {job.isPublic ? "Copy Share Link" : "Share Kit"}
@@ -315,7 +315,7 @@ export default function Kit() {
             variant="outline"
             onClick={() => setShowPass(true)}
             disabled={passJob.isPending || job.isArchived}
-            className="gap-2 border-destructive/30 text-destructive hover:bg-destructive/5"
+            className="gap-2 border-destructive/30 text-destructive hover:bg-destructive/5 w-full sm:w-auto"
           >
             <X className="w-4 h-4" />
             Not for Me

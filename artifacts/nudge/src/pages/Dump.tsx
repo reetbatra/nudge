@@ -77,26 +77,26 @@ export default function Dump() {
 
   return (
     <div className="container mx-auto max-w-3xl px-4 py-12 md:py-24">
-      <div className="text-center mb-12">
+      <div className="text-center mb-8 sm:mb-12">
         <div className="mb-2">
-          <span className="text-6xl md:text-8xl font-black tracking-tighter text-primary">
+          <span className="text-5xl sm:text-6xl md:text-8xl font-black tracking-tighter text-primary">
             Nudge
           </span>
-          <span className="text-6xl md:text-8xl font-black tracking-tighter text-foreground">
+          <span className="text-5xl sm:text-6xl md:text-8xl font-black tracking-tighter text-foreground">
             .
           </span>
         </div>
-        <h1 className="text-2xl md:text-3xl font-serif font-medium text-foreground mb-4">
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-serif font-medium text-foreground mb-3 sm:mb-4">
           Job opportunities, activated.
         </h1>
-        <p className="text-lg text-muted-foreground max-w-xl mx-auto">
+        <p className="text-sm sm:text-lg text-muted-foreground max-w-xl mx-auto">
           Paste a job link or a message from a friend. Get a ready-to-send cold
           email, referral ask, and resume to-do list in 30 seconds.
         </p>
       </div>
 
       {isInTrial && !isSubscribed && (
-        <div className="mb-6 rounded-lg px-5 py-4 flex items-center justify-between gap-4 border bg-green-50 border-green-200 text-green-800">
+        <div className="mb-6 rounded-lg px-4 sm:px-5 py-3 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 border bg-green-50 border-green-200 text-green-800">
           <div className="flex items-center gap-3">
             <Gift className="w-5 h-5 shrink-0 text-green-600" />
             <span className="text-sm font-medium">
@@ -109,7 +109,7 @@ export default function Dump() {
 
       {!isSubscribed && !isLoading && !isInTrial && kitCount > 0 && (
         <div
-          className={`mb-6 rounded-lg px-5 py-4 flex items-center justify-between gap-4 border ${
+          className={`mb-6 rounded-lg px-4 sm:px-5 py-3 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 border ${
             atLimit
               ? "bg-destructive/10 border-destructive/30 text-destructive"
               : "bg-primary/8 border-primary/20 text-foreground"
@@ -131,6 +131,7 @@ export default function Dump() {
             size="sm"
             variant={atLimit ? "destructive" : "outline"}
             onClick={() => navigate("/paywall")}
+            className="w-full sm:w-auto"
           >
             {atLimit ? "Subscribe to continue" : "Go unlimited at ₹49/mo"}
           </Button>
