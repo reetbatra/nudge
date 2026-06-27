@@ -44,7 +44,7 @@ export default function Loading() {
     setStreamedText("");
     setNeedsManualPaste(false);
 
-    const { rawInput, sentBy, senderContext, imageBase64, userEmail } = inputPayload;
+    const { rawInput, sentBy, senderContext, imageBase64 } = inputPayload;
     const baseUrl = import.meta.env.BASE_URL;
 
     let content = overrideContent ?? rawInput;
@@ -78,14 +78,6 @@ export default function Loading() {
           setStage("error");
           setErrorMessage(errMsg + ". Try uploading a clearer image or pasting text instead.");
           return;
-        }
-
-        if (userEmail) {
-          await fetch(`${baseUrl}api/session`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ userEmail }),
-          }).catch(() => {});
         }
 
         if (!isMounted) return;
@@ -196,14 +188,6 @@ export default function Loading() {
         setStage("error");
         setErrorMessage(errMsg + ". Please check the content and try again.");
         return;
-      }
-
-      if (userEmail) {
-        await fetch(`${baseUrl}api/session`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userEmail }),
-        }).catch(() => {});
       }
 
       if (!isMounted) return;

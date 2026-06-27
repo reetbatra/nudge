@@ -3,24 +3,13 @@ import { randomUUID } from "crypto";
 import OpenAI from "openai";
 import { db } from "@workspace/db";
 import { jobsTable, sessionsTable } from "@workspace/db/schema";
-import { eq, and, isNull, lte } from "drizzle-orm";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getOrCreateSession } from "./session";
 
 const router: IRouter = Router();
 
 const FREE_KIT_LIMIT = 3;
 const DEMO_SESSION_ID = "demo-session-nudge-001";
-
-let resendInstance: any = null;
-
-async function getResend(): Promise<any> {
-  if (!resendInstance && process.env["RESEND_API_KEY"]) {
-    const { Resend } = await import("resend");
-    resendInstance = new Resend(process.env["RESEND_API_KEY"]!);
-  }
-  return resendInstance;
-}
 
 function getAIClient(): { client: OpenAI; model: string } {
   if (process.env["ANTHROPIC_API_KEY"]) {
@@ -67,8 +56,6 @@ function jobRow(job: typeof jobsTable.$inferSelect) {
     referralAsk: job.referralAsk,
     resumeTodo: job.resumeTodo,
     followUpDate: job.followUpDate,
-    followUpEmail: job.followUpEmail,
-    emailSentAt: job.emailSentAt,
     status: job.status,
     isDemo: job.isDemo,
   };
@@ -416,18 +403,6 @@ Write a concise resume todo list (3-4 bullet points starting with •, what to u
     const followUpDate = new Date();
     followUpDate.setDate(followUpDate.getDate() + 7);
 
-    const followUpPrompt = `Write a short, warm follow-up message for ${parsed.role} at ${parsed.company}. The user applied 7 days ago and is following up. Keep it to 2-3 sentences, polite and direct. Return only the message text, no subject line or formatting.`;
-
-    const followUpResponse = await ai.client.chat.completions.create({
-      model: ai.model,
-      max_tokens: 200,
-      messages: [{ role: "user", content: followUpPrompt }],
-    });
-
-    const followUpEmail =
-      followUpResponse.choices[0]?.message?.content ??
-      `Hi, I wanted to follow up on my application for ${parsed.role} at ${parsed.company}. I submitted it a week ago and remain very interested. Please let me know if there's any additional information I can provide.`;
-
     const jobId = randomUUID();
 
     await db
@@ -452,8 +427,6 @@ Write a concise resume todo list (3-4 bullet points starting with •, what to u
         referralAsk,
         resumeTodo,
         followUpDate,
-        followUpEmail,
-        emailSentAt: null,
         status: "new",
         isDemo: false,
       })

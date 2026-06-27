@@ -3,7 +3,6 @@ import type { KitInput } from '@workspace/api-client-react';
 
 export interface ExtendedKitInput extends KitInput {
   imageBase64?: string;
-  userEmail?: string;
 }
 
 interface KitContextType {

@@ -26,7 +26,7 @@ async function getOrCreateSession(req: Request, res: Response) {
 
   const [session] = await db
     .insert(sessionsTable)
-    .values({ id: sessionId, kitCount: 0, isSubscribed: false, trialEndAt, userEmail: null })
+    .values({ id: sessionId, kitCount: 0, isSubscribed: false, trialEndAt })
     .returning();
 
   res.cookie("nudge_session", sessionId, {
@@ -47,45 +47,9 @@ router.get("/session", async (req: Request, res: Response) => {
       isSubscribed: session.isSubscribed,
       trialEndAt: session.trialEndAt,
       dodoSubscriptionId: session.dodoSubscriptionId,
-      userEmail: session.userEmail,
     });
   } catch (err) {
     res.status(500).json({ error: "Failed to get session" });
-  }
-});
-
-router.patch("/session", async (req: Request, res: Response) => {
-  try {
-    const session = await getOrCreateSession(req, res);
-    const { userEmail } = req.body as { userEmail?: string };
-
-    if (userEmail !== undefined) {
-      const [updated] = await db
-        .update(sessionsTable)
-        .set({ userEmail: userEmail || null, updatedAt: new Date() })
-        .where(eq(sessionsTable.id, session.id))
-        .returning();
-      res.json({
-        sessionId: updated.id,
-        kitCount: updated.kitCount,
-        isSubscribed: updated.isSubscribed,
-        trialEndAt: updated.trialEndAt,
-        dodoSubscriptionId: updated.dodoSubscriptionId,
-        userEmail: updated.userEmail,
-      });
-      return;
-    }
-
-    res.json({
-      sessionId: session.id,
-      kitCount: session.kitCount,
-      isSubscribed: session.isSubscribed,
-      trialEndAt: session.trialEndAt,
-      dodoSubscriptionId: session.dodoSubscriptionId,
-      userEmail: session.userEmail,
-    });
-  } catch {
-    res.status(500).json({ error: "Failed to update session" });
   }
 });
 

@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
-import { Copy, ArrowRight, Briefcase, Mail, FileText, Users, CheckCheck, Pencil, Check, Share2, Clock, Bell } from "lucide-react";
+import { Copy, ArrowRight, Briefcase, FileText, Users, CheckCheck, Pencil, Check, Share2, Clock } from "lucide-react";
 import { format } from "date-fns";
 
 function ResumeTodoChecklist({
@@ -93,7 +93,15 @@ export default function Kit() {
 
   const [displayedOutreach, setDisplayedOutreach] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [isEditingTodo, setIsEditingTodo] = useState(false);
+  const [todoEditText, setTodoEditText] = useState("");
   const animatedJobId = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (job?.resumeTodo) {
+      setTodoEditText(job.resumeTodo);
+    }
+  }, [job?.resumeTodo]);
 
   useEffect(() => {
     if (!job?.coldOutreach || animatedJobId.current === job.id) return;
@@ -176,6 +184,7 @@ export default function Kit() {
         },
       }
     );
+    setIsEditingTodo(false);
   };
 
   const actionLabel: Record<string, string> = {
@@ -306,6 +315,7 @@ export default function Kit() {
               >
                 <Copy className="w-4 h-4 mr-1" /> Copy
               </Button>
+              <ResumeTodoEdit text={job.resumeTodo} onChange={handleTodoUpdate} />
             </div>
           </CardHeader>
           <CardContent className="pt-6">
@@ -313,43 +323,12 @@ export default function Kit() {
           </CardContent>
         </Card>
 
-        {job.followUpEmail && (
-          <Card className="shadow-md border-border relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-1 h-full bg-amber-500" />
-            <CardHeader className="flex flex-row items-center justify-between pb-4 bg-muted/50">
-              <CardTitle className="font-serif text-xl flex items-center gap-2">
-                <Bell className="w-5 h-5 text-amber-500" />
-                Follow-up Message
-              </CardTitle>
-              <div className="flex gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => handleCopy(job.followUpEmail!, "Follow-up message")}
-                >
-                  <Copy className="w-4 h-4 mr-1" /> Copy
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className="pt-6">
-              <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap">
-                {job.followUpEmail}
-              </p>
-            </CardContent>
-          </Card>
-        )}
-
         <div className="flex items-center gap-3 text-sm font-medium text-muted-foreground justify-center py-4">
           <Clock className="w-4 h-4" />
           <span>Follow-up reminder:</span>
           <span className="text-foreground font-semibold">
             {format(new Date(job.followUpDate), "MMMM d, yyyy")}
           </span>
-          {job.emailSentAt && (
-            <span className="text-green-600 text-xs bg-green-50 px-2 py-0.5 rounded-full">
-              Email sent
-            </span>
-          )}
         </div>
       </div>
     </div>

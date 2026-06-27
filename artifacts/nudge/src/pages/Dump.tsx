@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Briefcase, Send, UserRound, Zap, Lock, Gift, Image, Mail, X } from "lucide-react";
+import { Briefcase, Send, UserRound, Zap, Lock, Gift, Image, X } from "lucide-react";
 
 const FREE_KIT_LIMIT = 3;
 
@@ -33,7 +33,6 @@ export default function Dump() {
   const [sentBy, setSentBy] = useState("Harkirat");
   const [senderContext, setSenderContext] = useState("thought you'd be perfect");
   const [imageBase64, setImageBase64] = useState<string | undefined>(undefined);
-  const [userEmail, setUserEmail] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const kitCount = session?.kitCount ?? 0;
@@ -72,7 +71,7 @@ export default function Dump() {
     e.preventDefault();
     const hasContent = rawInput.trim() || imageBase64;
     if (!hasContent || atLimit) return;
-    setInputPayload({ rawInput, sentBy, senderContext, imageBase64, userEmail });
+    setInputPayload({ rawInput, sentBy, senderContext, imageBase64 });
     navigate("/loading");
   };
 
@@ -245,24 +244,6 @@ export default function Dump() {
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label
-                htmlFor="userEmail"
-                className="text-sm font-semibold flex items-center gap-2"
-              >
-                <Mail className="w-4 h-4 text-muted-foreground" />
-                Your email (for follow-up reminders)
-              </Label>
-              <Input
-                id="userEmail"
-                type="email"
-                placeholder="you@example.com"
-                className="bg-white"
-                value={userEmail}
-                onChange={(e) => setUserEmail(e.target.value)}
-                disabled={atLimit}
-              />
-            </div>
 
             <Button
               type="submit"
