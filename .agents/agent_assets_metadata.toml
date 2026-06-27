@@ -5,10 +5,28 @@ outputs = []
 id = "UHIloUhOxA90RjYJSRA0e"
 uri = "file://artifacts/nudge/public/favicon.png"
 type = "image"
-title = "nudge favicon clean"
+title = "nudge favicon png"
 
 [[generated]]
 id = "4nCIV-3LpTK3QGNKnT72V"
 uri = "file://attached_assets/og/nudge-og.png"
 type = "image"
 title = "nudge open graph social card"
+
+[[generated]]
+id = "8eAZWEcpBDOl0AvdD5tNC"
+uri = "file://artifacts/nudge/public/favicon-512.png"
+type = "image"
+title = "nudge favicon 512px"
+
+[[generated]]
+id = "ME7kksHt46rW6uBrlF5Na"
+uri = "file://artifacts/nudge/public/favicon-clean.png"
+type = "image"
+title = "clean favicon no watermark"
+
+[[generated]]
+id = "3HFDyUbQnwiwCConWpaS2"
+uri = "file://artifacts/nudge/public/og/nudge-og.png"
+type = "image"
+title = "nudge og image"
