@@ -1,0 +1,30 @@
+import { pgTable, text, integer, boolean, timestamp } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
+
+export const jobsTable = pgTable("jobs", {
+  id: text("id").primaryKey(),
+  sessionId: text("session_id").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  rawInput: text("raw_input"),
+  sourcePlatform: text("source_platform"),
+  sentBy: text("sent_by"),
+  senderContext: text("sender_context"),
+  company: text("company").notNull(),
+  role: text("role").notNull(),
+  actionType: text("action_type").notNull().default("apply"),
+  contactPerson: text("contact_person"),
+  coldOutreach: text("cold_outreach").notNull().default(""),
+  referralAsk: text("referral_ask"),
+  resumeTodo: text("resume_todo").notNull().default(""),
+  followUpDate: timestamp("follow_up_date").notNull().defaultNow(),
+  status: text("status").notNull().default("new"),
+  isDemo: boolean("is_demo").notNull().default(false),
+});
+
+export const insertJobSchema = createInsertSchema(jobsTable).omit({
+  createdAt: true,
+});
+
+export type InsertJob = z.infer<typeof insertJobSchema>;
+export type Job = typeof jobsTable.$inferSelect;

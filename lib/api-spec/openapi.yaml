@@ -3,20 +3,26 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Nudge API — job opportunity activation kit
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: session
+    description: Session management
+  - name: jobs
+    description: Job operations
+  - name: subscription
+    description: Subscription management
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +30,274 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /session:
+    get:
+      operationId: getSession
+      tags: [session]
+      summary: Get current session state
+      responses:
+        "200":
+          description: Session state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+
+  /jobs:
+    get:
+      operationId: listJobs
+      tags: [jobs]
+      summary: List all saved jobs
+      responses:
+        "200":
+          description: List of jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Job"
+
+  /jobs/generate:
+    post:
+      operationId: generateKit
+      tags: [jobs]
+      summary: Generate an outreach kit from raw input (streams SSE)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KitInput"
+      responses:
+        "200":
+          description: Generated job with outreach kit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "402":
+          description: Kit limit reached — subscription required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Generation failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /jobs/{id}:
+    get:
+      operationId: getJob
+      tags: [jobs]
+      summary: Get a single saved job
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Job detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    patch:
+      operationId: updateJob
+      tags: [jobs]
+      summary: Update job status or metadata
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JobUpdate"
+      responses:
+        "200":
+          description: Updated job
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /jobs/stats:
+    get:
+      operationId: getBoardStats
+      tags: [jobs]
+      summary: Get board statistics (counts per column)
+      responses:
+        "200":
+          description: Board stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BoardStats"
+
+  /subscription:
+    post:
+      operationId: createSubscription
+      tags: [subscription]
+      summary: Activate subscription after Dodo Payments success
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubscriptionInput"
+      responses:
+        "200":
+          description: Subscription activated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    Session:
+      type: object
+      required: [sessionId, kitCount, isSubscribed]
+      properties:
+        sessionId:
+          type: string
+        kitCount:
+          type: integer
+          description: Number of kits remaining (0-3 for free tier)
+        isSubscribed:
+          type: boolean
+        dodoSubscriptionId:
+          type: ["string", "null"]
+
+    Job:
+      type: object
+      required:
+        - id
+        - company
+        - role
+        - actionType
+        - status
+        - coldOutreach
+        - resumeTodo
+        - followUpDate
+        - createdAt
+      properties:
+        id:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        rawInput:
+          type: ["string", "null"]
+        sourcePlatform:
+          type: ["string", "null"]
+          enum: [linkedin, twitter, job_site, text, null]
+        sentBy:
+          type: ["string", "null"]
+        senderContext:
+          type: ["string", "null"]
+        company:
+          type: string
+        role:
+          type: string
+        actionType:
+          type: string
+          enum: [apply, connect, refer]
+        contactPerson:
+          type: ["string", "null"]
+        coldOutreach:
+          type: string
+        referralAsk:
+          type: ["string", "null"]
+        resumeTodo:
+          type: string
+        followUpDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [new, in_progress, applied, following_up, done]
+
+    KitInput:
+      type: object
+      required: [rawInput]
+      properties:
+        rawInput:
+          type: string
+          description: URL, tweet text, or WhatsApp message
+        sentBy:
+          type: ["string", "null"]
+        senderContext:
+          type: ["string", "null"]
+
+    JobUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [new, in_progress, applied, following_up, done]
+        company:
+          type: ["string", "null"]
+        role:
+          type: ["string", "null"]
+
+    BoardStats:
+      type: object
+      required: [new, in_progress, applied, following_up, done, total]
+      properties:
+        new:
+          type: integer
+        in_progress:
+          type: integer
+        applied:
+          type: integer
+        following_up:
+          type: integer
+        done:
+          type: integer
+        total:
+          type: integer
+
+    SubscriptionInput:
+      type: object
+      required: [subscriptionId]
+      properties:
+        subscriptionId:
+          type: string
