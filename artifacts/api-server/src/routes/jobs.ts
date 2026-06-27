@@ -3,7 +3,8 @@ import { randomUUID } from "crypto";
 import OpenAI from "openai";
 import { db } from "@workspace/db";
 import { jobsTable, sessionsTable } from "@workspace/db/schema";
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { getOrCreateSession } from "./session";
 
 const router: IRouter = Router();
@@ -11,14 +12,25 @@ const router: IRouter = Router();
 const FREE_KIT_LIMIT = 3;
 const DEMO_SESSION_ID = "demo-session-nudge-001";
 
-function getAIClient() {
-  return new OpenAI({
-    apiKey: process.env["Z_AI_API_KEY"],
-    baseURL: "https://api.z.ai/v1",
-  });
+function getAIClient(): { client: OpenAI; model: string } {
+  if (process.env["ANTHROPIC_API_KEY"]) {
+    return {
+      client: new OpenAI({
+        apiKey: process.env["ANTHROPIC_API_KEY"],
+        baseURL: "https://api.anthropic.com/v1",
+        defaultHeaders: { "anthropic-version": "2023-06-01" },
+      }),
+      model: "claude-sonnet-4-5",
+    };
+  }
+  return {
+    client: new OpenAI({
+      apiKey: process.env["Z_AI_API_KEY"],
+      baseURL: "https://api.z.ai/v1",
+    }),
+    model: "claude-3-7-sonnet-20250219",
+  };
 }
-
-const AI_MODEL = "claude-3-7-sonnet-20250219";
 
 function isUrl(str: string): boolean {
   try {
@@ -51,7 +63,7 @@ function jobRow(job: typeof jobsTable.$inferSelect) {
 }
 
 async function parseJobContent(
-  ai: OpenAI,
+  ai: { client: OpenAI; model: string },
   content: string,
   sentBy?: string,
   senderContext?: string
@@ -78,8 +90,8 @@ Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks
 }`;
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const response = await ai.chat.completions.create({
-      model: AI_MODEL,
+    const response = await ai.client.chat.completions.create({
+      model: ai.model,
       max_tokens: 500,
       messages: [{ role: "user", content: parsePrompt }],
     });
@@ -260,7 +272,6 @@ router.post("/jobs/generate", async (req: Request, res: Response) => {
     };
 
     const ai = getAIClient();
-
     const parsed = preParsed ?? (await parseJobContent(ai, rawInput, sentBy, senderContext));
 
     const generatePrompt = `You are helping an ADHD job seeker activate a job opportunity. Write a warm, personalized outreach kit.
@@ -277,8 +288,8 @@ Start writing the email immediately with "Subject:".`;
 
     let coldOutreach = "";
 
-    const stream = await ai.chat.completions.create({
-      model: AI_MODEL,
+    const stream = await ai.client.chat.completions.create({
+      model: ai.model,
       max_tokens: 600,
       stream: true,
       messages: [{ role: "user", content: generatePrompt }],
@@ -295,8 +306,8 @@ Start writing the email immediately with "Subject:".`;
     const resumeTodoPrompt = `Given this job: ${parsed.role} at ${parsed.company}
 Write a concise resume todo list (3-4 bullet points starting with •, what to update/highlight). Be specific. Return only the bullet points, no intro text.`;
 
-    const resumeResponse = await ai.chat.completions.create({
-      model: AI_MODEL,
+    const resumeResponse = await ai.client.chat.completions.create({
+      model: ai.model,
       max_tokens: 300,
       messages: [{ role: "user", content: resumeTodoPrompt }],
     });
@@ -373,7 +384,39 @@ router.get("/jobs", async (req: Request, res: Response) => {
         .from(jobsTable)
         .where(eq(jobsTable.sessionId, DEMO_SESSION_ID))
         .orderBy(jobsTable.createdAt);
-      res.json(demoJobs.map(jobRow));
+
+      if (demoJobs.length === 0) {
+        res.json([]);
+        return;
+      }
+
+      const now = new Date();
+      const cloned = await db
+        .insert(jobsTable)
+        .values(
+          demoJobs.map((j, i) => ({
+            id: randomUUID(),
+            sessionId: session.id,
+            rawInput: j.rawInput,
+            sourcePlatform: j.sourcePlatform,
+            sentBy: j.sentBy,
+            senderContext: j.senderContext,
+            company: j.company,
+            role: j.role,
+            actionType: j.actionType,
+            contactPerson: j.contactPerson,
+            coldOutreach: j.coldOutreach,
+            referralAsk: j.referralAsk,
+            resumeTodo: j.resumeTodo,
+            followUpDate: j.followUpDate,
+            status: j.status,
+            isDemo: true,
+            createdAt: new Date(now.getTime() - (demoJobs.length - i) * 3600000),
+          }))
+        )
+        .returning();
+
+      res.json(cloned.map(jobRow));
       return;
     }
 
@@ -388,19 +431,11 @@ router.get("/jobs/:id", async (req: Request, res: Response) => {
     const session = await getOrCreateSession(req, res);
     const id = String(req.params["id"]);
 
-    let rows = await db
+    const rows = await db
       .select()
       .from(jobsTable)
       .where(and(eq(jobsTable.id, id), eq(jobsTable.sessionId, session.id)))
       .limit(1);
-
-    if (rows.length === 0) {
-      rows = await db
-        .select()
-        .from(jobsTable)
-        .where(and(eq(jobsTable.id, id), eq(jobsTable.sessionId, DEMO_SESSION_ID)))
-        .limit(1);
-    }
 
     if (rows.length === 0) {
       res.status(404).json({ error: "Job not found" });

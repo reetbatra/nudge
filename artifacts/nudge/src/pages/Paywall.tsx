@@ -4,12 +4,17 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { CheckCircle2, LockKeyhole } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 declare global {
   interface Window {
     DodoCheckout?: {
-      open: (options: { productId: string; onSuccess: (data: any) => void; onCancel?: () => void; onError?: (err: any) => void }) => void;
+      open: (options: {
+        productId: string;
+        onSuccess: (data: { subscriptionId?: string; id?: string }) => void;
+        onCancel?: () => void;
+        onError?: (err: unknown) => void;
+      }) => void;
     };
   }
 }
@@ -19,6 +24,7 @@ export default function Paywall() {
   const { data: session, isLoading } = useGetSession();
   const createSubscription = useCreateSubscription();
   const { toast } = useToast();
+  const [productId, setProductId] = useState<string | null>(null);
 
   useEffect(() => {
     if (session?.isSubscribed) {
@@ -26,15 +32,28 @@ export default function Paywall() {
     }
   }, [session, navigate]);
 
+  useEffect(() => {
+    const baseUrl = import.meta.env.BASE_URL as string;
+    fetch(`${baseUrl}api/config`)
+      .then((r) => r.json())
+      .then((data: { dodoProductId: string | null }) => {
+        if (data.dodoProductId) setProductId(data.dodoProductId);
+      })
+      .catch(() => {});
+  }, []);
+
   const handleSubscribe = () => {
     if (!window.DodoCheckout) {
       toast({ title: "Checkout failed to load", variant: "destructive" });
       return;
     }
 
-    const productId = import.meta.env.VITE_DODO_PRODUCT_ID;
     if (!productId) {
-      toast({ title: "Configuration error", description: "Missing Product ID", variant: "destructive" });
+      toast({
+        title: "Configuration error",
+        description: "Subscription is not yet configured",
+        variant: "destructive",
+      });
       return;
     }
 
@@ -50,14 +69,14 @@ export default function Paywall() {
             },
             onError: () => {
               toast({ title: "Failed to verify subscription", variant: "destructive" });
-            }
+            },
           }
         );
       },
       onError: (err) => {
         console.error("Dodo error", err);
         toast({ title: "Payment failed", variant: "destructive" });
-      }
+      },
     });
   };
 
@@ -95,7 +114,7 @@ export default function Paywall() {
           </div>
           <div className="flex items-center gap-3 text-muted-foreground">
             <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0" />
-            <span>Personalized cold emails & referral asks</span>
+            <span>Personalized cold emails &amp; referral asks</span>
           </div>
           <div className="flex items-center gap-3 text-muted-foreground">
             <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0" />
@@ -103,22 +122,27 @@ export default function Paywall() {
           </div>
           <div className="flex items-center gap-3 text-muted-foreground">
             <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0" />
-            <span>Kanban board tracking & reminders</span>
+            <span>Kanban board tracking &amp; reminders</span>
           </div>
         </CardContent>
         <CardFooter className="pb-8 px-8 pt-6">
-          <Button 
-            onClick={handleSubscribe} 
+          <Button
+            onClick={handleSubscribe}
             className="w-full h-14 text-lg font-bold shadow-lg hover:shadow-xl transition-all"
           >
             Subscribe ₹49/month
           </Button>
         </CardFooter>
       </Card>
-      
+
       <div className="text-center mt-8 text-sm text-muted-foreground">
         {kitsRemaining > 0 ? (
-          <p>Or <a href="/" className="text-primary hover:underline">use your remaining {kitsRemaining} free kits</a></p>
+          <p>
+            Or{" "}
+            <a href="/" className="text-primary hover:underline">
+              use your remaining {kitsRemaining} free kits
+            </a>
+          </p>
         ) : (
           <p>You have 0 free kits remaining.</p>
         )}
