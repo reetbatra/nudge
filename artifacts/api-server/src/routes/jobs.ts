@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import OpenAI from "openai";
 import { db } from "@workspace/db";
 import { jobsTable, sessionsTable } from "@workspace/db/schema";
-import { eq, and, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getOrCreateSession } from "./session";
 
 const router: IRouter = Router();
@@ -12,10 +12,17 @@ const FREE_KIT_LIMIT = 3;
 const DEMO_SESSION_ID = "demo-session-nudge-001";
 
 function getAIClient(): { client: OpenAI; model: string } {
-  if (process.env["ANTHROPIC_API_KEY"]) {
+  const anthropicKey = process.env["ANTHROPIC_API_KEY"];
+  const zAiKey = process.env["Z_AI_API_KEY"];
+
+  if (!anthropicKey && !zAiKey) {
+    throw new Error("No AI API key configured. Set ANTHROPIC_API_KEY or Z_AI_API_KEY.");
+  }
+
+  if (anthropicKey) {
     return {
       client: new OpenAI({
-        apiKey: process.env["ANTHROPIC_API_KEY"],
+        apiKey: anthropicKey,
         baseURL: "https://api.anthropic.com/v1",
         defaultHeaders: { "anthropic-version": "2023-06-01" },
       }),
@@ -24,11 +31,30 @@ function getAIClient(): { client: OpenAI; model: string } {
   }
   return {
     client: new OpenAI({
-      apiKey: process.env["Z_AI_API_KEY"],
+      apiKey: zAiKey,
       baseURL: "https://api.z.ai/v1",
     }),
     model: "claude-3-7-sonnet-20250219",
   };
+}
+
+function classifyAIError(err: unknown): string {
+  if (err instanceof Error) {
+    const msg = err.message.toLowerCase();
+    if (msg.includes("401") || msg.includes("unauthorized") || msg.includes("invalid api key") || msg.includes("authentication")) {
+      return "AI API key is invalid or unauthorized. Please check your API key configuration.";
+    }
+    if (msg.includes("429") || msg.includes("rate limit") || msg.includes("too many requests")) {
+      return "AI service rate limit reached. Please wait a moment and try again.";
+    }
+    if (msg.includes("503") || msg.includes("502") || msg.includes("unavailable") || msg.includes("overloaded")) {
+      return "AI service is temporarily unavailable. Please try again shortly.";
+    }
+    if (msg.includes("no ai api key") || msg.includes("api key configured")) {
+      return err.message;
+    }
+  }
+  return "Generation failed. Please try again.";
 }
 
 function isUrl(str: string): boolean {
@@ -206,8 +232,10 @@ Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks
     }
 
     res.status(422).json({ error: "Could not parse job info from the image" });
-  } catch {
-    res.status(422).json({ error: "Could not parse image" });
+  } catch (err) {
+    const aiError = classifyAIError(err);
+    const isAIError = aiError !== "Generation failed. Please try again.";
+    res.status(isAIError ? 500 : 422).json({ error: isAIError ? aiError : "Could not parse image" });
   }
 });
 
@@ -263,8 +291,10 @@ router.post("/jobs/parse", async (req: Request, res: Response) => {
     }
 
     res.json(parsed);
-  } catch {
-    res.status(422).json({ error: "Could not parse job info" });
+  } catch (err) {
+    const aiError = classifyAIError(err);
+    const isAIError = aiError !== "Generation failed. Please try again.";
+    res.status(500).json({ error: isAIError ? aiError : "Could not parse job info" });
   }
 });
 
@@ -340,6 +370,14 @@ router.post("/jobs/generate", async (req: Request, res: Response) => {
       return;
     }
 
+    let ai: { client: OpenAI; model: string };
+    try {
+      ai = getAIClient();
+    } catch (err) {
+      res.status(500).json({ error: classifyAIError(err) });
+      return;
+    }
+
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
@@ -349,8 +387,21 @@ router.post("/jobs/generate", async (req: Request, res: Response) => {
       res.write(`data: ${JSON.stringify(data)}\n\n`);
     };
 
-    const ai = getAIClient();
-    const parsed = preParsed ?? (await parseJobContent(ai, rawInput, sentBy, senderContext));
+    let parsed: {
+      company: string;
+      role: string;
+      actionType: string;
+      contactPerson: string | null;
+      sourcePlatform: string;
+    };
+
+    try {
+      parsed = preParsed ?? (await parseJobContent(ai, rawInput, sentBy, senderContext));
+    } catch (err) {
+      sendEvent({ error: classifyAIError(err) });
+      res.end();
+      return;
+    }
 
     const generatePrompt = `You are helping an ADHD job seeker activate a job opportunity. Write a warm, personalized outreach kit.
 
@@ -366,33 +417,44 @@ Start writing the email immediately with "Subject:".`;
 
     let coldOutreach = "";
 
-    const stream = await ai.client.chat.completions.create({
-      model: ai.model,
-      max_tokens: 600,
-      stream: true,
-      messages: [{ role: "user", content: generatePrompt }],
-    });
+    try {
+      const stream = await ai.client.chat.completions.create({
+        model: ai.model,
+        max_tokens: 600,
+        stream: true,
+        messages: [{ role: "user", content: generatePrompt }],
+      });
 
-    for await (const chunk of stream) {
-      const delta = chunk.choices[0]?.delta?.content;
-      if (delta) {
-        coldOutreach += delta;
-        sendEvent({ chunk: delta });
+      for await (const chunk of stream) {
+        const delta = chunk.choices[0]?.delta?.content;
+        if (delta) {
+          coldOutreach += delta;
+          sendEvent({ chunk: delta });
+        }
       }
+    } catch (err) {
+      sendEvent({ error: classifyAIError(err) });
+      res.end();
+      return;
     }
 
-    const resumeTodoPrompt = `Given this job: ${parsed.role} at ${parsed.company}
+    let resumeTodo = "• Update your resume to highlight relevant experience";
+    try {
+      const resumeTodoPrompt = `Given this job: ${parsed.role} at ${parsed.company}
 Write a concise resume todo list (3-4 bullet points starting with •, what to update/highlight). Be specific. Return only the bullet points, no intro text.`;
 
-    const resumeResponse = await ai.client.chat.completions.create({
-      model: ai.model,
-      max_tokens: 300,
-      messages: [{ role: "user", content: resumeTodoPrompt }],
-    });
+      const resumeResponse = await ai.client.chat.completions.create({
+        model: ai.model,
+        max_tokens: 300,
+        messages: [{ role: "user", content: resumeTodoPrompt }],
+      });
 
-    const resumeTodo =
-      resumeResponse.choices[0]?.message?.content ??
-      "• Update your resume to highlight relevant experience";
+      resumeTodo =
+        resumeResponse.choices[0]?.message?.content ??
+        "• Update your resume to highlight relevant experience";
+    } catch (err) {
+      sendEvent({ warning: "Resume todo could not be generated: " + classifyAIError(err) });
+    }
 
     const referralAsk =
       parsed.actionType === "refer" && parsed.contactPerson
@@ -438,9 +500,9 @@ Write a concise resume todo list (3-4 bullet points starting with •, what to u
     res.end();
   } catch (err) {
     if (!res.headersSent) {
-      res.status(500).json({ error: "Generation failed" });
+      res.status(500).json({ error: classifyAIError(err) });
     } else {
-      res.write(`data: ${JSON.stringify({ error: "Generation failed" })}\n\n`);
+      res.write(`data: ${JSON.stringify({ error: classifyAIError(err) })}\n\n`);
       res.end();
     }
   }

@@ -25,6 +25,52 @@ function isUrl(str: string): boolean {
   }
 }
 
+async function readSSEStream(
+  response: Response,
+  onChunk: (text: string) => void,
+  onDone: () => void
+): Promise<{ jobId: string | null }> {
+  const reader = response.body!.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let jobId: string | null = null;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      if (!line.startsWith("data: ")) continue;
+      const data = line.slice(6);
+      if (data === "[DONE]") {
+        onDone();
+      } else if (data.startsWith("{")) {
+        let parsed: { chunk?: string; job?: { id: string }; error?: string; warning?: string };
+        try {
+          parsed = JSON.parse(data);
+        } catch {
+          continue;
+        }
+        if (parsed.chunk) {
+          onChunk(parsed.chunk);
+        }
+        if (parsed.job) {
+          jobId = parsed.job.id;
+        }
+        if (parsed.error) {
+          throw new Error(parsed.error);
+        }
+      }
+    }
+  }
+
+  return { jobId };
+}
+
 export default function Loading() {
   const [, navigate] = useLocation();
   const { inputPayload, setInputPayload } = useKitContext();
@@ -101,47 +147,19 @@ export default function Loading() {
           throw new Error(errData?.error ?? "Generation failed");
         }
 
-        const reader = generateRes.body!.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
-
-        while (isMounted) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() ?? "";
-
-          for (const line of lines) {
-            if (!line.startsWith("data: ")) continue;
-            const data = line.slice(6);
-            if (data === "[DONE]") {
-              setStage("done");
-              queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
-              queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
-            } else if (data.startsWith("{")) {
-              try {
-                const parsed = JSON.parse(data) as {
-                  chunk?: string;
-                  job?: { id: string };
-                  error?: string;
-                };
-                if (parsed.chunk) {
-                  setStreamedText((prev) => prev + parsed.chunk);
-                }
-                if (parsed.job) {
-                  setInputPayload(null);
-                  if (isMounted) navigate(`/kit/${parsed.job.id}`);
-                }
-                if (parsed.error) {
-                  throw new Error(parsed.error);
-                }
-              } catch {
-                // ignore individual chunk parse failures
-              }
-            }
+        const { jobId } = await readSSEStream(
+          generateRes,
+          (chunk) => setStreamedText((prev) => prev + chunk),
+          () => {
+            setStage("done");
+            queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
+            queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
           }
+        );
+
+        if (jobId) {
+          setInputPayload(null);
+          if (isMounted) navigate(`/kit/${jobId}`);
         }
         return;
       }
@@ -211,52 +229,25 @@ export default function Loading() {
         throw new Error(errData?.error ?? "Generation failed");
       }
 
-      const reader = generateRes.body!.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      while (isMounted) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          const data = line.slice(6);
-          if (data === "[DONE]") {
-            setStage("done");
-            queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
-            queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
-          } else if (data.startsWith("{")) {
-            try {
-              const parsed = JSON.parse(data) as {
-                chunk?: string;
-                job?: { id: string };
-                error?: string;
-              };
-              if (parsed.chunk) {
-                setStreamedText((prev) => prev + parsed.chunk);
-              }
-              if (parsed.job) {
-                setInputPayload(null);
-                if (isMounted) navigate(`/kit/${parsed.job.id}`);
-              }
-              if (parsed.error) {
-                throw new Error(parsed.error);
-              }
-            } catch {
-              // ignore individual chunk parse failures
-            }
-          }
+      const { jobId } = await readSSEStream(
+        generateRes,
+        (chunk) => setStreamedText((prev) => prev + chunk),
+        () => {
+          setStage("done");
+          queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
         }
+      );
+
+      if (jobId) {
+        setInputPayload(null);
+        if (isMounted) navigate(`/kit/${jobId}`);
       }
     } catch (err) {
       if (isMounted) {
         setStage("error");
-        setErrorMessage(String(err));
+        const msg = err instanceof Error ? err.message : String(err);
+        setErrorMessage(msg.startsWith("Error: ") ? msg.slice(7) : msg);
       }
     }
 
