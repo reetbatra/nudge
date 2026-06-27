@@ -1,274 +1,229 @@
-const BG = "#0D0D0D";
-const SURFACE = "#1A1A1A";
-const OUTPUT_BG = "#222";
-const ACCENT = "#C8FF00";
-const TEXT = "#F2F2F2";
-const MUTED = "#666";
-const SUCCESS = "#4ADE80";
-const WARNING = "#FACC15";
-const MONO = '"Fira Code", "Fira Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace';
+import { useState, useEffect } from "react";
 
-function CopyButton({ label = "Copy" }: { label?: string }) {
+const LORA = "'Lora', Georgia, serif";
+
+const T = {
+  bg: "#F7F5F1",
+  surface: "#FFFFFF",
+  surface2: "#F9F7F3",
+  surface3: "#FDFCFA",
+  border: "#E8E4DC",
+  borderAlt: "#EAE6DF",
+  borderInput: "#E3DFD8",
+  textPrimary: "#191512",
+  textBody: "#2C2420",
+  textSecondary: "#8A8680",
+  textMuted: "#B8B3AB",
+  textFaint: "#C8C3BB",
+  textGhost: "#D4CEC5",
+  accent: "#D14B0A",
+  accentBg: "#FEF2EA",
+  accentBorder: "#F5D5BE",
+};
+
+const css = `
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(8px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+`;
+
+const FULL_OUTREACH = `Hi Raahul,
+
+I came across the Senior DevRel opening at Dodo Payments — it's exactly where I've been building toward. I've shipped developer documentation and API tutorials for fintech platforms, run live workshops at PyCon India (450 attendees), and built a community of ~3k developers around payment infrastructure tooling.
+
+Dodo's approach to developer experience genuinely stands out. Happy to share specifics.
+
+Worth a 20-minute call?
+
+— Reet`;
+
+const REFERRAL = `Hey Harkirat — appreciate the nudge on the Dodo DevRel role. Would you be open to putting in a quick word with the hiring team? Even a one-liner would help a lot.
+
+No pressure at all if timing's off — just thought I'd ask since you were kind enough to share it.`;
+
+function Nav() {
   return (
-    <button
-      style={{
-        background: "transparent",
-        border: "1px solid #333",
-        borderRadius: 5,
-        padding: "5px 12px",
-        fontSize: 12,
-        color: MUTED,
-        fontFamily: MONO,
-        fontVariantLigatures: "none",
-        cursor: "pointer",
-        letterSpacing: "0.04em",
-      }}
-    >
-      {label}
-    </button>
+    <nav style={{
+      position: "fixed", top: 0, left: 0, right: 0, height: 60,
+      background: "rgba(247,245,241,0.95)", backdropFilter: "blur(12px)",
+      borderBottom: "1px solid #EAE6DF", zIndex: 100,
+      display: "flex", alignItems: "center", justifyContent: "space-between",
+      padding: "0 36px", fontFamily: LORA,
+    }}>
+      <span style={{ fontSize: 20, fontWeight: 700, color: T.textPrimary }}>
+        nudge<span style={{ color: T.accent }}>.</span>
+      </span>
+      <button style={{
+        border: "1px solid #DDD9D2", color: T.textSecondary, borderRadius: 8,
+        padding: "7px 18px", fontFamily: LORA, fontSize: 13, fontWeight: 500,
+        background: "transparent", cursor: "pointer",
+      }}>Board</button>
+    </nav>
   );
 }
 
-function MessageCard({
-  label,
-  badge,
-  message,
-}: {
-  label: string;
-  badge: string;
-  message: string;
-}) {
+function SectionHeader({ label, onCopy }: { label: string; onCopy?: () => void }) {
+  const [copied, setCopied] = useState(false);
   return (
-    <div style={{ marginBottom: 28 }}>
-      <div
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+      <span style={{
+        fontSize: 11, fontWeight: 600, color: T.textMuted,
+        textTransform: "uppercase", letterSpacing: "0.1em",
+      }}>{label}</span>
+      <button
+        onClick={() => { setCopied(true); setTimeout(() => setCopied(false), 2000); onCopy?.(); }}
         style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          marginBottom: 10,
+          border: "1px solid #E3DFD8", color: T.textSecondary, borderRadius: 6,
+          padding: "4px 14px", fontFamily: LORA, fontSize: 12,
+          background: "transparent", cursor: "pointer",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <span style={{ fontSize: 13, color: MUTED, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-            {label}
-          </span>
-          <span
-            style={{
-              fontSize: 11,
-              color: "#555",
-              background: "#1e1e1e",
-              border: "1px solid #2a2a2a",
-              borderRadius: 4,
-              padding: "2px 7px",
-              letterSpacing: "0.04em",
-            }}
-          >
-            {badge}
-          </span>
-        </div>
-        <div style={{ display: "flex", gap: 6 }}>
-          <CopyButton label="Copy" />
-          <CopyButton label="Edit" />
-        </div>
-      </div>
-      <div
-        style={{
-          background: OUTPUT_BG,
-          border: "1px solid #2a2a2a",
-          borderRadius: 8,
-          padding: "16px 18px",
-          fontSize: 14,
-          color: "#d0d0d0",
-          lineHeight: 1.7,
-          fontFamily: MONO,
-          fontVariantLigatures: "none",
-          position: "relative",
-        }}
-      >
-        {message}
-        <span
-          style={{
-            display: "inline-block",
-            width: 2,
-            height: "1em",
-            background: ACCENT,
-            marginLeft: 2,
-            verticalAlign: "text-bottom",
-            opacity: 0.8,
-          }}
-        />
-      </div>
+        {copied ? "Copied ✓" : "Copy"}
+      </button>
     </div>
   );
 }
 
 export function Kit() {
-  const followUpDate = "4 Jul 2026";
+  const [displayedText, setDisplayedText] = useState("");
+  const [streamDone, setStreamDone] = useState(false);
+  const [showReferral, setShowReferral] = useState(false);
+  const [showTodo, setShowTodo] = useState(false);
+  const [showActions, setShowActions] = useState(false);
+
+  useEffect(() => {
+    let i = 0;
+    const id = setInterval(() => {
+      i += 3;
+      setDisplayedText(FULL_OUTREACH.slice(0, i));
+      if (i >= FULL_OUTREACH.length) {
+        clearInterval(id);
+        setStreamDone(true);
+        setTimeout(() => setShowReferral(true), 350);
+        setTimeout(() => setShowTodo(true), 850);
+        setTimeout(() => setShowActions(true), 1350);
+      }
+    }, 12);
+    return () => clearInterval(id);
+  }, []);
 
   return (
-    <div
-      style={{
-        background: BG,
-        minHeight: "100vh",
-        fontFamily: MONO,
-        fontVariantLigatures: "none",
-        color: TEXT,
-        padding: "32px",
-        boxSizing: "border-box",
-        maxWidth: 520,
-        margin: "0 auto",
-      }}
-    >
-      {/* Top nav */}
-      <div style={{ display: "flex", alignItems: "flex-start", gap: 16, marginBottom: 36 }}>
-        <button
-          style={{
-            background: "transparent",
-            border: "none",
-            color: MUTED,
-            fontFamily: MONO,
-            fontSize: 14,
-            cursor: "pointer",
-            padding: 0,
-            marginTop: 3,
-            whiteSpace: "nowrap",
-          }}
-        >
-          ← Back
-        </button>
-        <div>
-          <h1
-            style={{
-              fontSize: 18,
-              fontWeight: 700,
-              color: TEXT,
-              margin: 0,
-              lineHeight: 1.3,
-              letterSpacing: "-0.3px",
-            }}
-          >
-            Senior DevRel at Dodo Payments
-          </h1>
-          <p style={{ fontSize: 13, color: MUTED, margin: "4px 0 0" }}>
-            Sent by Harkirat · via Twitter ·{" "}
-            <span
-              style={{
-                color: "#4ADE80",
-                background: "#0e2a1a",
-                borderRadius: 4,
-                padding: "1px 6px",
-                fontSize: 11,
-                letterSpacing: "0.04em",
-              }}
-            >
-              connect
-            </span>
-          </p>
+    <div style={{ background: T.bg, minHeight: "100vh", fontFamily: LORA }}>
+      <style>{css}</style>
+      <Nav />
+      <div style={{ maxWidth: 720, margin: "0 auto", padding: "104px 28px 96px" }}>
+
+        {/* ── Kit header ──────────────────────────────────────── */}
+        <h2 style={{
+          fontSize: 27, fontWeight: 700, color: T.textPrimary,
+          letterSpacing: "-0.8px", lineHeight: 1.2, marginBottom: 12, marginTop: 0,
+        }}>
+          Senior DevRel at Dodo Payments
+        </h2>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 36 }}>
+          <span style={{
+            background: T.accentBg, color: T.accent, border: `1px solid ${T.accentBorder}`,
+            borderRadius: 5, padding: "3px 9px", fontSize: 11, fontWeight: 600,
+            textTransform: "uppercase", letterSpacing: "0.06em",
+          }}>apply</span>
+          <span style={{ color: "#DDD9D2" }}>·</span>
+          <span style={{ fontSize: 13, color: T.textSecondary }}>via Harkirat</span>
+          <span style={{ color: "#DDD9D2" }}>·</span>
+          <span style={{ fontSize: 13, color: T.textMuted }}>Follow up Sat, Jul 4</span>
         </div>
-      </div>
 
-      {/* Cold Outreach */}
-      <MessageCard
-        label="Cold Outreach"
-        badge="to hiring manager"
-        message={`Hi Raahul,\n\nI saw the DevRel opening at Dodo and it's exactly what I've been building toward. I've shipped developer content for fintech APIs, run workshops at PyCon India, and built a small community around payment infra tooling.\n\nWorth a 20-minute call?`}
-      />
-
-      {/* Referral Ask */}
-      <MessageCard
-        label="Referral Ask"
-        badge="via Harkirat"
-        message={`Hey Harkirat — thanks for the nudge on the Dodo DevRel role. Would you be open to putting in a quick word? Even a line to the hiring manager would help a lot.\n\nNo pressure at all if timing's off.`}
-      />
-
-      {/* Resume Todo */}
-      <div
-        style={{
-          background: SURFACE,
-          border: "1px solid #2a2a2a",
-          borderRadius: 8,
-          padding: "14px 18px",
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          marginBottom: 20,
-        }}
-      >
-        <div
-          style={{
-            width: 18,
-            height: 18,
-            border: "1.5px solid #333",
-            borderRadius: 4,
-            flexShrink: 0,
-          }}
-        />
-        <div>
-          <span style={{ fontSize: 13, color: MUTED, textTransform: "uppercase", letterSpacing: "0.08em", display: "block", marginBottom: 2 }}>
-            Resume todo
-          </span>
-          <span style={{ fontSize: 14, color: "#ccc" }}>
-            Make resume for DevRel at Dodo Payments
-          </span>
+        {/* ── Cold Outreach ───────────────────────────────────── */}
+        <div style={{ marginBottom: 32 }}>
+          <SectionHeader label="✉  Cold Outreach" />
+          <div style={{
+            background: T.surface2, border: `1px solid ${T.border}`,
+            borderRadius: 12, padding: "22px 24px", minHeight: 150,
+          }}>
+            <p style={{
+              fontSize: 13, color: T.textBody, lineHeight: 1.85,
+              whiteSpace: "pre-wrap", margin: 0,
+            }}>
+              {displayedText}
+              {!streamDone && (
+                <span style={{
+                  display: "inline-block", color: T.accent,
+                  animation: "blink 0.9s step-end infinite",
+                }}>▍</span>
+              )}
+            </p>
+          </div>
         </div>
-      </div>
 
-      {/* Follow-up */}
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 10,
-          marginBottom: 36,
-          padding: "12px 16px",
-          background: "#1a1500",
-          border: "1px solid #332900",
-          borderRadius: 8,
-        }}
-      >
-        <span style={{ fontSize: 14, color: WARNING }}>
-          Follow up on: {followUpDate}
-        </span>
-        <span style={{ fontSize: 12, color: "#5a4a00", marginLeft: "auto" }}>
-          7 days
-        </span>
-      </div>
+        {/* ── Referral Ask ─────────────────────────────────────── */}
+        {showReferral && (
+          <div style={{
+            marginBottom: 32,
+            animation: "fadeUp 0.4s ease forwards",
+          }}>
+            <SectionHeader label="👥  Referral Ask · via Harkirat" />
+            <div style={{
+              background: T.surface2, border: `1px solid ${T.border}`,
+              borderRadius: 12, padding: "22px 24px",
+            }}>
+              <p style={{
+                fontSize: 13, color: T.textBody, lineHeight: 1.85,
+                whiteSpace: "pre-wrap", margin: 0,
+              }}>
+                {REFERRAL}
+              </p>
+            </div>
+          </div>
+        )}
 
-      {/* Action buttons */}
-      <div style={{ display: "flex", gap: 12 }}>
-        <button
-          style={{
-            flex: 1,
-            background: SUCCESS,
-            color: "#0D0D0D",
-            border: "none",
-            borderRadius: 8,
-            padding: "14px 20px",
-            fontSize: 14,
-            fontWeight: 700,
-            fontFamily: MONO,
-            fontVariantLigatures: "none",
-            cursor: "pointer",
-          }}
-        >
-          Mark as Applied
-        </button>
-        <button
-          style={{
-            flex: 1,
-            background: "transparent",
-            color: MUTED,
-            border: "1px solid #2a2a2a",
-            borderRadius: 8,
-            padding: "14px 20px",
-            fontSize: 14,
-            fontFamily: MONO,
-            fontVariantLigatures: "none",
-            cursor: "pointer",
-          }}
-        >
-          Save for later
-        </button>
+        {/* ── Resume todo + follow-up ──────────────────────────── */}
+        {showTodo && (
+          <div style={{
+            background: T.surface3, border: "1px solid #EAE6DF",
+            borderRadius: 12, padding: "18px 22px", marginBottom: 28,
+            animation: "fadeUp 0.5s ease forwards",
+          }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+              <div style={{
+                width: 16, height: 16, flexShrink: 0,
+                border: "1.5px solid #D4CEC5", borderRadius: 4,
+              }} />
+              <span style={{ fontSize: 14, color: T.textSecondary }}>
+                Make resume for Senior DevRel at Dodo Payments
+              </span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span style={{ fontSize: 14 }}>🔔</span>
+              <span style={{ fontSize: 13, color: T.textMuted }}>
+                Follow up · Sat, Jul 4
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* ── Action buttons ───────────────────────────────────── */}
+        {showActions && (
+          <div style={{
+            display: "flex", gap: 12,
+            animation: "fadeUp 0.6s ease forwards",
+          }}>
+            <button style={{
+              flex: 1, background: T.accent, color: "#FFF",
+              border: "none", borderRadius: 10, padding: "16px 20px",
+              fontFamily: LORA, fontSize: 16, fontWeight: 700, cursor: "pointer",
+            }}>
+              Mark as Applied
+            </button>
+            <button style={{
+              flex: 1, background: T.surface, color: T.textSecondary,
+              border: "1px solid #E3DFD8", borderRadius: 10, padding: "16px 20px",
+              fontFamily: LORA, fontSize: 15, cursor: "pointer",
+            }}>
+              Save for later
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
