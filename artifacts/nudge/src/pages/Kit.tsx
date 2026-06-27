@@ -315,11 +315,50 @@ export default function Kit() {
               >
                 <Copy className="w-4 h-4 mr-1" /> Copy
               </Button>
-              <ResumeTodoEdit text={job.resumeTodo} onChange={handleTodoUpdate} />
+              {!isEditingTodo && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsEditingTodo(true)}
+                >
+                  <Pencil className="w-4 h-4 mr-1" /> Edit
+                </Button>
+              )}
             </div>
           </CardHeader>
           <CardContent className="pt-6">
-            <ResumeTodoChecklist text={job.resumeTodo} onChange={handleTodoUpdate} />
+            {isEditingTodo ? (
+              <div className="space-y-3">
+                <Textarea
+                  value={todoEditText}
+                  onChange={(e) => setTodoEditText(e.target.value)}
+                  className="min-h-[140px] text-sm font-mono leading-relaxed bg-white"
+                  autoFocus
+                />
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="default"
+                    onClick={() => handleTodoUpdate(todoEditText)}
+                    className="gap-1"
+                  >
+                    <Check className="w-3.5 h-3.5" /> Save
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setIsEditingTodo(false);
+                      setTodoEditText(job.resumeTodo);
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <ResumeTodoChecklist text={job.resumeTodo} onChange={handleTodoUpdate} />
+            )}
           </CardContent>
         </Card>
 
