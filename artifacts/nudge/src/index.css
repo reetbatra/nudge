@@ -142,7 +142,7 @@
   --chart-4: 280 40% 50%;
   --chart-5: 340 50% 50%;
 
-  --app-font-sans: 'Inter', sans-serif;
+  --app-font-sans: 'Lora', Georgia, serif;
   --app-font-serif: 'Lora', Georgia, serif;
   --app-font-mono: Menlo, monospace;
   --radius: .75rem; /* 8px */

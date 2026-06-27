@@ -163,6 +163,156 @@ Happy to share a portfolio or hop on a call.
     status: "done",
     isDemo: true,
   },
+  {
+    id: "demo-job-006",
+    rawInput: "https://careers.coinbase.com/jobs/senior-software-engineer-developer-platform",
+    sourcePlatform: "linkedin",
+    sentBy: "Rohan",
+    senderContext: "Coinbase dev platform team is growing fast — you should apply",
+    company: "Coinbase",
+    role: "Senior Software Engineer, Developer Platform",
+    actionType: "apply",
+    contactPerson: null,
+    coldOutreach: `Subject: Senior Software Engineer, Developer Platform @ Coinbase
+
+Hi Coinbase Team,
+
+Rohan forwarded me the Developer Platform role at Coinbase and I had to reach out directly. I've been building developer-facing infrastructure for the past four years — APIs, SDKs, CLI tools, and internal platforms that help engineers ship faster.
+
+What excites me about Coinbase's Developer Platform is the scale. Supporting thousands of external developers building on Base while maintaining reliability and great DX is the exact challenge I want to take on next.
+
+I'd love to discuss how my experience with platform engineering and API design maps to what the team is building. My portfolio and GitHub are linked below.
+
+Looking forward,
+[Your Name]`,
+    referralAsk: null,
+    resumeTodo: `• Add a "Platform Engineering" section with specific metrics (API latency improvements, developer onboarding time reductions)
+• Highlight any experience with blockchain developer tools or node infrastructure
+• List contributions to internal developer platforms with adoption numbers
+• Include any mentoring or tech lead experience on platform teams`,
+    status: "new",
+    isDemo: true,
+  },
+  {
+    id: "demo-job-007",
+    rawInput: "Notion is hiring a Developer Advocate. They want someone who can write AND code — that's literally you.",
+    sourcePlatform: "text",
+    sentBy: "Ananya",
+    senderContext: "that's literally you",
+    company: "Notion",
+    role: "Developer Advocate",
+    actionType: "refer",
+    contactPerson: "Ananya Sharma",
+    coldOutreach: `Subject: Developer Advocate @ Notion — Application from [Your Name]
+
+Hi Notion Team,
+
+Ananya Sharma pointed me to the Developer Advocate role at Notion and I couldn't be more excited. I've been a Notion power user for years — my entire content calendar, documentation workflow, and team wiki lives in it.
+
+Beyond being a fan, I've spent the last three years straddling engineering and content: shipping SDK features by day, writing technical tutorials and running workshops by night. Notion's API and the developer community around it is growing fast, and I want to be part of that story.
+
+I'd love to show you what I've built. Can we find 20 minutes?
+
+Best,
+[Your Name]`,
+    referralAsk: `Hey Ananya! You were totally right — the Notion DevAdvocate role feels written for me. Would you mind putting in a referral? I can send over my resume + a quick blurb for the hiring manager. It'll take you literally 60 seconds. No pressure at all though!`,
+    resumeTodo: `• Create a "Developer Advocacy & Content" section listing top 5 pieces with view/engagement stats
+• Add Notion API projects you've built (even personal ones — link the templates)
+• Highlight bilingual content skills if applicable (Hinglish/English developer content)
+• Include any community metrics: newsletter subscribers, YouTube views, workshop attendees`,
+    status: "in_progress",
+    isDemo: true,
+  },
+  {
+    id: "demo-job-008",
+    rawInput: "Stripe is looking for a Technical Writer for their developer docs. You should absolutely apply.",
+    sourcePlatform: "text",
+    sentBy: "Vikram",
+    senderContext: "you should absolutely apply",
+    company: "Stripe",
+    role: "Technical Writer, Developer Docs",
+    actionType: "apply",
+    contactPerson: null,
+    coldOutreach: `Subject: Technical Writer, Developer Docs @ Stripe
+
+Hi Stripe Docs Team,
+
+Vikram sent me the Technical Writer role on your Developer Docs team and I immediately knew I had to apply. Stripe's documentation is the gold standard for developer-facing content — clear, comprehensive, and genuinely helpful. That's the bar I hold myself to.
+
+I've spent the last four years writing technical documentation that developers actually use: API references, integration guides, SDK docs, and migration playbooks. My work has directly reduced support tickets and shortened developer onboarding time at two startups.
+
+I'd love to contribute to the docs that millions of developers rely on. Happy to share writing samples or discuss how I approach docs-as-product.
+
+Best,
+[Your Name]`,
+    referralAsk: null,
+    resumeTodo: `• Portfolio-first: create a docs portfolio with 3-5 pieces showing range (API ref, guide, tutorial, migration doc)
+• Add quantitative impact: "Reduced integration time from 3 days to 4 hours" or "Cut support tickets by 40%"
+• Highlight tools used: Swagger/OpenAPI, ReadMe, GitBook, Docusaurus, or custom docs platforms
+• Include any experience with developer feedback loops (surveys, analytics, user interviews)`,
+    status: "new",
+    isDemo: true,
+  },
+  {
+    id: "demo-job-009",
+    rawInput: "Supabase is hiring a Developer Experience Lead. Remote-first, great team, you'd love it.",
+    sourcePlatform: "twitter",
+    sentBy: "Siddharth",
+    senderContext: "you'd love it",
+    company: "Supabase",
+    role: "Developer Experience Lead",
+    actionType: "connect",
+    contactPerson: null,
+    coldOutreach: `Subject: Developer Experience Lead @ Supabase — Let's Connect
+
+Hi Supabase Team,
+
+Siddharth flagged the DevEx Lead role at Supabase and it immediately caught my attention. I've been following Supabase since the early days — the "open-source Firebase alternative" positioning, the community-first approach, and the relentless focus on developer happiness.
+
+I've led DevEx initiatives at two companies: built CLI tooling that reduced setup time by 80%, created onboarding flows that improved week-1 retention, and established feedback loops between developers and product teams.
+
+Supabase's commitment to open source and community-driven growth is exactly the environment where I want to lead DevEx. Would love to connect and share what I've learned.
+
+Best,
+[Your Name]`,
+    referralAsk: null,
+    resumeTodo: `• Lead with DevEx leadership: teams managed, initiatives led, metrics improved (adoption, NPS, time-to-first-value)
+• Highlight open-source contributions with stars/forks/usage stats
+• Add PostgreSQL expertise prominently — extensions, Row Level Security, realtime subscriptions
+• Include any experience with community-led growth (Discord, GitHub Discussions, conferences)`,
+    status: "following_up",
+    isDemo: true,
+  },
+  {
+    id: "demo-job-010",
+    rawInput: "Vercel is looking for a Solutions Engineer. You know Next.js inside out — this is perfect.",
+    sourcePlatform: "text",
+    sentBy: "Neha",
+    senderContext: "this is perfect",
+    company: "Vercel",
+    role: "Solutions Engineer",
+    actionType: "refer",
+    contactPerson: "Neha Gupta",
+    coldOutreach: `Subject: Solutions Engineer @ Vercel — Application from [Your Name]
+
+Hi Vercel Team,
+
+Neha Gupta sent me the Solutions Engineer role and honestly — this feels like the perfect next step. I've been building with Next.js since the v9 days, deployed dozens of projects on Vercel, and helped multiple teams migrate to the platform.
+
+What I love about Solutions Engineering is the mix of deep technical knowledge and customer-facing problem solving. I've spent the last three years doing exactly that: helping engineering teams adopt new tools, debug complex deployments, and optimise performance.
+
+I want to do that at the platform level — helping the best engineering teams in the world ship faster with Vercel. Can we talk?
+
+Best,
+[Your Name]`,
+    referralAsk: `Hey Neha! The Vercel Solutions Engineer role is exactly what I'm looking for. Would you be open to referring me? I can send over my resume + a short note about why I'm a fit. It'll take 2 minutes max — really appreciate it!`,
+    resumeTodo: `• "Solutions Engineering" section with specific outcomes: migrations led, performance gains achieved, customer satisfaction scores
+• Add a "Next.js & Vercel" skills cluster: ISR, Edge Functions, middleware, analytics, CLI
+• Include any customer-facing or pre-sales experience (even internal stakeholders count)
+• Highlight teaching/mentoring: workshops given, documentation written, Stack Overflow answers`,
+    status: "applied",
+    isDemo: true,
+  },
 ];
 
 export async function seedDemoData() {
@@ -176,11 +326,15 @@ export async function seedDemoData() {
     if (existingSession.length === 0) {
       await db.insert(sessionsTable).values({
         id: DEMO_SESSION_ID,
-        kitCount: 5,
+        kitCount: 10,
         isSubscribed: false,
         createdAt: new Date(),
         updatedAt: new Date(),
       });
+    } else {
+      await db.update(sessionsTable)
+        .set({ kitCount: 10, updatedAt: new Date() })
+        .where(eq(sessionsTable.id, DEMO_SESSION_ID));
     }
 
     const existingJobs = await db

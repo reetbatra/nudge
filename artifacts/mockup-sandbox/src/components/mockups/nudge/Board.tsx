@@ -27,31 +27,37 @@ const COLUMNS = [
   {
     id: "new", label: "NEW", borderColor: "#191512", labelColor: "#191512",
     jobs: [
-      { company: "Dodo Payments", role: "Senior DevRel",  sentBy: "Harkirat", action: "apply" as ActionType,   date: "24 Jun" },
+      { company: "Dodo Payments", role: "Senior DevRel Engineer", sentBy: "Harkirat", action: "refer" as ActionType, date: "24 Jun" },
+      { company: "Coinbase", role: "Sr. Software Engineer", sentBy: "Rohan", action: "apply" as ActionType, date: "23 Jun" },
+      { company: "Notion", role: "Developer Advocate", sentBy: "Ananya", action: "refer" as ActionType, date: "22 Jun" },
+      { company: "Stripe", role: "Technical Writer", sentBy: "Vikram", action: "apply" as ActionType, date: "20 Jun" },
     ],
   },
   {
     id: "inprogress", label: "IN PROGRESS", borderColor: "#2563EB", labelColor: "#2563EB",
     jobs: [
-      { company: "Anthropic",     role: "Dev Experience", sentBy: "Twitter",  action: "apply" as ActionType,   date: "21 Jun" },
+      { company: "Anthropic", role: "Dev Experience Engineer", sentBy: "Priya", action: "apply" as ActionType, date: "21 Jun" },
+      { company: "Linear", role: "Dev Experience Engineer", sentBy: "Aakash", action: "apply" as ActionType, date: "19 Jun" },
     ],
   },
   {
     id: "applied", label: "APPLIED", borderColor: "#059669", labelColor: "#059669",
     jobs: [
-      { company: "Polygon",       role: "DevRel Lead",    sentBy: "LinkedIn", action: "apply" as ActionType,   date: "18 Jun" },
+      { company: "Vercel", role: "Solutions Engineer", sentBy: "Neha", action: "refer" as ActionType, date: "18 Jun" },
+      { company: "Polygon", role: "Protocol DevRel", sentBy: "0xSiddharth", action: "connect" as ActionType, date: "17 Jun" },
     ],
   },
   {
     id: "followingup", label: "FOLLOWING UP", borderColor: "#D97706", labelColor: "#D97706",
     jobs: [
-      { company: "Coinbase",      role: "Dev Advocate",   sentBy: "Priya",    action: "refer" as ActionType,   date: "15 Jun" },
+      { company: "Supabase", role: "DevEx Lead", sentBy: "Siddharth", action: "connect" as ActionType, date: "15 Jun" },
+      { company: "ZKX", role: "Protocol Dev Advocate", sentBy: "0xSiddharth", action: "apply" as ActionType, date: "14 Jun" },
     ],
   },
   {
     id: "done", label: "DONE", borderColor: "#D4CEC5", labelColor: "#C8C3BB",
     jobs: [
-      { company: "ZKX",           role: "Community Lead", sentBy: "Discord",  action: "connect" as ActionType, date: "10 Jun", done: true },
+      { company: "Postman", role: "Developer Advocate", sentBy: "LinkedIn", action: "apply" as ActionType, date: "10 Jun", done: true },
     ],
   },
 ];
