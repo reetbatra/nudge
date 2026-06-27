@@ -1,6 +1,5 @@
 import app from "./app";
 import { logger } from "./lib/logger";
-import { seedDemoData } from "./seed-demo";
 
 const rawPort = process.env["PORT"];
 
@@ -23,5 +22,4 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
-  seedDemoData().catch((e) => logger.warn({ err: e }, "Demo seed warning"));
 });
