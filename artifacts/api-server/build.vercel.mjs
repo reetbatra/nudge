@@ -20,7 +20,7 @@ await build({
   outExtension: { ".js": ".mjs" },
   external: ["*.node", "sharp", "pg-native"],
   sourcemap: false,
-  plugins: [esbuildPluginPino({ transports: ["pino-pretty"] })],
+  plugins: [esbuildPluginPino({ transports: [] })],
   banner: {
     js: `import { createRequire as __bannerCrReq } from 'node:module';
 import __bannerPath from 'node:path';
