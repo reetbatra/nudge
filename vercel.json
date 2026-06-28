@@ -10,8 +10,7 @@
   ],
   "functions": {
     "api/index.mjs": {
-      "maxDuration": 30,
-      "includeFiles": "api/thread-stream-worker.mjs,api/pino-worker.mjs,api/pino-file.mjs"
+      "maxDuration": 30
     }
   }
 }

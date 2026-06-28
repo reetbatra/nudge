@@ -2,8 +2,6 @@ import { createRequire as __crReq } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import esbuildPluginPino from "esbuild-plugin-pino";
-
 globalThis.require = __crReq(import.meta.url);
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
@@ -20,7 +18,6 @@ await build({
   outExtension: { ".js": ".mjs" },
   external: ["*.node", "sharp", "pg-native"],
   sourcemap: false,
-  plugins: [esbuildPluginPino({ transports: [] })],
   banner: {
     js: `import { createRequire as __bannerCrReq } from 'node:module';
 import __bannerPath from 'node:path';
