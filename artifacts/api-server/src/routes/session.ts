@@ -48,7 +48,6 @@ router.get("/session", async (req: Request, res: Response) => {
       dodoSubscriptionId: session.dodoSubscriptionId,
     });
   } catch (err) {
-    console.error("[session] getOrCreateSession failed:", err);
     res.status(500).json({ error: "Failed to get session" });
   }
 });
