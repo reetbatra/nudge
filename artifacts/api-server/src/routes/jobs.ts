@@ -13,11 +13,8 @@ const DEMO_SESSION_ID = "demo-session-nudge-001";
 
 function getAIClient(): { client: OpenAI; model: string } {
   const anthropicKey = process.env["ANTHROPIC_API_KEY"];
+  const openaiKey = process.env["OPENAI_API_KEY"];
   const zAiKey = process.env["Z_AI_API_KEY"];
-
-  if (!anthropicKey && !zAiKey) {
-    throw new Error("No AI API key configured. Set ANTHROPIC_API_KEY or Z_AI_API_KEY.");
-  }
 
   if (anthropicKey) {
     return {
@@ -29,13 +26,22 @@ function getAIClient(): { client: OpenAI; model: string } {
       model: "claude-sonnet-4-5",
     };
   }
-  return {
-    client: new OpenAI({
-      apiKey: zAiKey,
-      baseURL: "https://api.z.ai/v1",
-    }),
-    model: "claude-3-7-sonnet-20250219",
-  };
+  if (openaiKey) {
+    return {
+      client: new OpenAI({ apiKey: openaiKey }),
+      model: "gpt-4o-mini",
+    };
+  }
+  if (zAiKey) {
+    return {
+      client: new OpenAI({
+        apiKey: zAiKey,
+        baseURL: "https://api.z.ai/api/v1",
+      }),
+      model: "glm-5",
+    };
+  }
+  throw new Error("No AI API key configured. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, or Z_AI_API_KEY.");
 }
 
 function classifyAIError(err: unknown): string {
