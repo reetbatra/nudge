@@ -108,6 +108,8 @@ async function parseJobContent(
 }> {
   const parsePrompt = `You are a job opportunity parser. Extract structured information from the following content.
 
+The content may start with "Source URL: ..." — if the page content is sparse or minimal, use the URL path segments to infer the company name and job title (e.g. "/dodo-payments/developer-relations-engineer" → company "Dodo Payments", role "Developer Relations Engineer").
+
 Content: ${content.slice(0, 4000)}
 Sent by: ${sentBy || "unknown"}
 Context: ${senderContext || "none provided"}
@@ -149,6 +151,27 @@ Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks
       };
     } catch {
       if (attempt === 1) {
+        // Last-resort: extract company/role from the URL slug in the content
+        const urlMatch = content.match(/Source URL:\s*(https?:\/\/[^\s]+)/);
+        if (urlMatch) {
+          try {
+            const { pathname } = new URL(urlMatch[1]);
+            const parts = pathname.replace(/^\/|\/$/g, "").split("/");
+            const toTitle = (s: string) =>
+              s.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+            if (parts.length >= 2) {
+              return {
+                company: toTitle(parts[parts.length - 2]),
+                role: toTitle(parts[parts.length - 1]),
+                actionType: "apply",
+                contactPerson: null,
+                sourcePlatform: "job_site",
+              };
+            }
+          } catch {
+            // ignore
+          }
+        }
         return {
           company: "Unknown Company",
           role: "Unknown Role",
@@ -313,7 +336,9 @@ router.post("/jobs/fetch-url", async (req: Request, res: Response) => {
       return;
     }
 
-    const content = await response.text();
+    const rawContent = await response.text();
+    // Prepend the source URL so the AI can use the slug as a fallback signal
+    const content = `Source URL: ${url}\n\n${rawContent}`;
     res.json({ content: content.slice(0, 8000), isUrl: true, resolvedUrl: url });
   } catch {
     res.status(400).json({ error: "Failed to fetch URL content" });
