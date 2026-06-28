@@ -1,2 +1,2 @@
-import app from "../artifacts/api-server/dist/app.vercel.mjs";
+import app from "./app.vercel.mjs";
 export default app;

@@ -10,8 +10,7 @@
   ],
   "functions": {
     "api/index.mjs": {
-      "maxDuration": 30,
-      "includeFiles": "artifacts/api-server/dist/**"
+      "maxDuration": 30
     }
   }
 }
