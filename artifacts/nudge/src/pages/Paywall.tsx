@@ -1,30 +1,20 @@
-import { useGetSession, useCreateSubscription } from "@workspace/api-client-react";
+import { useGetSession } from "@workspace/api-client-react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
-import { CheckCircle2, LockKeyhole, Zap, Gift, ArrowLeft } from "lucide-react";
+import { CheckCircle2, LockKeyhole, Zap, Gift, ArrowLeft, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
-
-declare global {
-  interface Window {
-    DodoCheckout?: {
-      open: (options: {
-        productId: string;
-        onSuccess: (data: { subscriptionId?: string; id?: string }) => void;
-        onCancel?: () => void;
-        onError?: (err: unknown) => void;
-      }) => void;
-    };
-  }
-}
+import { useQueryClient } from "@tanstack/react-query";
+import { getGetSessionQueryKey } from "@workspace/api-client-react";
+import { DodoPayments } from "dodopayments-checkout";
 
 export default function Paywall() {
   const [, navigate] = useLocation();
   const { data: session, isLoading } = useGetSession();
-  const createSubscription = useCreateSubscription();
   const { toast } = useToast();
-  const [productId, setProductId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const [isOpening, setIsOpening] = useState(false);
 
   useEffect(() => {
     if (session?.isSubscribed) {
@@ -32,50 +22,41 @@ export default function Paywall() {
     }
   }, [session, navigate]);
 
-  useEffect(() => {
-    const baseUrl = import.meta.env.BASE_URL as string;
-    fetch(`${baseUrl}api/config`)
-      .then((r) => r.json())
-      .then((data: { dodoProductId: string | null }) => {
-        if (data.dodoProductId) setProductId(data.dodoProductId);
-      })
-      .catch(() => {});
-  }, []);
-
-  const handleSubscribe = () => {
-    if (!window.DodoCheckout) {
-      toast({ title: "Checkout failed to load", variant: "destructive" });
-      return;
-    }
-    if (!productId) {
-      toast({
-        title: "Configuration error",
-        description: "Subscription is not yet configured",
-        variant: "destructive",
+  const handleSubscribe = async () => {
+    setIsOpening(true);
+    try {
+      const baseUrl = import.meta.env.BASE_URL.replace(/\/$/, "");
+      const res = await fetch(`${baseUrl}/api/subscription/checkout`, {
+        method: "POST",
+        credentials: "include",
       });
-      return;
-    }
-    window.DodoCheckout.open({
-      productId,
-      onSuccess: (data) => {
-        createSubscription.mutate(
-          { data: { subscriptionId: data.subscriptionId || data.id || "test_sub" } },
-          {
-            onSuccess: () => {
-              toast({ title: "Subscription activated!" });
-              navigate("/");
-            },
-            onError: () => {
-              toast({ title: "Failed to verify subscription", variant: "destructive" });
-            },
+      if (!res.ok) throw new Error("Failed to create checkout session");
+      const { checkoutUrl } = (await res.json()) as { checkoutUrl: string };
+
+      DodoPayments.Initialize({
+        mode: "live",
+        onEvent: (event) => {
+          if (event.event_type === "checkout.redirect" || event.event_type === "checkout.closed") {
+            queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
+            navigate("/");
+            toast({
+              title: "Payment received!",
+              description: "Your subscription is activating — refresh in a moment if needed.",
+            });
           }
-        );
-      },
-      onError: (err) => {
-        console.error("Dodo error", err);
-        toast({ title: "Payment failed", variant: "destructive" });
-      },
-    });
+          if (event.event_type === "checkout.error") {
+            toast({ title: "Payment failed", description: "Please try again.", variant: "destructive" });
+          }
+        },
+      });
+
+      DodoPayments.Checkout.open({ checkoutUrl });
+    } catch (err) {
+      console.error("Checkout error:", err);
+      toast({ title: "Checkout failed to open", description: "Please try again.", variant: "destructive" });
+    } finally {
+      setIsOpening(false);
+    }
   };
 
   if (isLoading) return <div className="p-24 text-center">Loading...</div>;
@@ -103,7 +84,6 @@ export default function Paywall() {
         </p>
       </div>
 
-      {/* Trial banner */}
       {isInTrial && (
         <div className="mb-6 rounded-lg px-5 py-3 flex items-center gap-3 border bg-green-50 border-green-200 text-green-800">
           <Gift className="w-5 h-5 shrink-0 text-green-600" />
@@ -139,10 +119,20 @@ export default function Paywall() {
         <CardFooter className="pb-8 px-8 pt-6 flex flex-col gap-3">
           <Button
             onClick={handleSubscribe}
+            disabled={isOpening}
             className="w-full h-14 text-lg font-bold shadow-lg hover:shadow-xl transition-all gap-2"
           >
-            <Zap className="w-5 h-5" />
-            Subscribe ₹49/month
+            {isOpening ? (
+              <>
+                <Loader2 className="w-5 h-5 animate-spin" />
+                Opening checkout…
+              </>
+            ) : (
+              <>
+                <Zap className="w-5 h-5" />
+                Subscribe ₹49/month
+              </>
+            )}
           </Button>
           <Button
             variant="ghost"
@@ -150,7 +140,9 @@ export default function Paywall() {
             className="w-full text-muted-foreground hover:text-primary gap-2"
           >
             <ArrowLeft className="w-4 h-4" />
-            {kitsRemaining > 0 ? `Use ${kitsRemaining} free kit${kitsRemaining === 1 ? "" : "s"} first` : "Back to Nudge"}
+            {kitsRemaining > 0
+              ? `Use ${kitsRemaining} free kit${kitsRemaining === 1 ? "" : "s"} first`
+              : "Back to Nudge"}
           </Button>
         </CardFooter>
       </Card>
