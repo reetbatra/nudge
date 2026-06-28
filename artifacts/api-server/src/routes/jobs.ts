@@ -12,10 +12,19 @@ const FREE_KIT_LIMIT = 3;
 const DEMO_SESSION_ID = "demo-session-nudge-001";
 
 function getAIClient(): { client: OpenAI; model: string } {
+  const bynaraKey = process.env["BYNARA_API_KEY"];
   const anthropicKey = process.env["ANTHROPIC_API_KEY"];
   const openaiKey = process.env["OPENAI_API_KEY"];
-  const zAiKey = process.env["Z_AI_API_KEY"];
 
+  if (bynaraKey) {
+    return {
+      client: new OpenAI({
+        apiKey: bynaraKey,
+        baseURL: "https://router.bynara.id/v1",
+      }),
+      model: "mimo-v2.5-free",
+    };
+  }
   if (anthropicKey) {
     return {
       client: new OpenAI({
@@ -32,16 +41,7 @@ function getAIClient(): { client: OpenAI; model: string } {
       model: "gpt-4o-mini",
     };
   }
-  if (zAiKey) {
-    return {
-      client: new OpenAI({
-        apiKey: zAiKey,
-        baseURL: "https://api.z.ai/api/v1",
-      }),
-      model: "glm-5",
-    };
-  }
-  throw new Error("No AI API key configured. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, or Z_AI_API_KEY.");
+  throw new Error("No AI API key configured. Set BYNARA_API_KEY, ANTHROPIC_API_KEY, or OPENAI_API_KEY.");
 }
 
 function classifyAIError(err: unknown): string {
