@@ -24,7 +24,7 @@ async function getOrCreateSession(req: Request, res: Response) {
 
   const [session] = await db
     .insert(sessionsTable)
-    .values({ id: sessionId, kitCount: 0, isSubscribed: false })
+    .values({ id: sessionId })
     .returning();
 
   res.cookie("nudge_session", sessionId, {
@@ -42,10 +42,9 @@ router.get("/session", async (req: Request, res: Response) => {
     const session = await getOrCreateSession(req, res);
     res.json({
       sessionId: session.id,
-      kitCount: session.kitCount,
+      userEmail: session.userEmail,
+      momentumPoints: session.momentumPoints,
       isSubscribed: session.isSubscribed,
-      trialEndAt: session.trialEndAt,
-      dodoSubscriptionId: session.dodoSubscriptionId,
     });
   } catch (err) {
     res.status(500).json({ error: "Failed to get session" });

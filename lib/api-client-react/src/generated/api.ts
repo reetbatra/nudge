@@ -22,6 +22,7 @@ import type {
 import type {
   ApiError,
   BoardStats,
+  CheckoutSession,
   HealthStatus,
   Job,
   JobUpdate,
@@ -30,12 +31,16 @@ import type {
   ParseInput,
   ParsedJob,
   PassJobInput,
+  PushAck,
+  PushSentAck,
+  PushSubscribeInput,
+  PushUnsubscribeInput,
   QuickCreateInput,
   Session,
   SessionPatchInput,
-  SubscriptionInput,
   UrlFetchInput,
-  UrlFetchResult
+  UrlFetchResult,
+  VapidPublicKey
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -443,6 +448,76 @@ export function useGetTodaysNudge<TData = Awaited<ReturnType<typeof getTodaysNud
 
 
 
+export const getSnoozeJobUrl = (id: string,) => {
+
+
+
+
+  return `/api/jobs/${id}/snooze`
+}
+
+/**
+ * @summary Defer today's nudge for this job until tomorrow — no status change
+ */
+export const snoozeJob = async (id: string, options?: RequestInit): Promise<Job> => {
+
+  return customFetch<Job>(getSnoozeJobUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getSnoozeJobMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof snoozeJob>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof snoozeJob>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['snoozeJob'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof snoozeJob>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  snoozeJob(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SnoozeJobMutationResult = NonNullable<Awaited<ReturnType<typeof snoozeJob>>>
+
+    export type SnoozeJobMutationError = ErrorType<ApiError>
+
+    /**
+ * @summary Defer today's nudge for this job until tomorrow — no status change
+ */
+export const useSnoozeJob = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof snoozeJob>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof snoozeJob>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getSnoozeJobMutationOptions(options));
+    }
+
 export const getPassJobUrl = (id: string,) => {
 
 
@@ -749,7 +824,7 @@ export const generateKit = async (kitInput: KitInput, options?: RequestInit): Pr
 
 
 
-export const getGenerateKitMutationOptions = <TError = ErrorType<ApiError>,
+export const getGenerateKitMutationOptions = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateKit>>, TError,{data: BodyType<KitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof generateKit>>, TError,{data: BodyType<KitInput>}, TContext> => {
 
@@ -778,12 +853,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type GenerateKitMutationResult = NonNullable<Awaited<ReturnType<typeof generateKit>>>
     export type GenerateKitMutationBody = BodyType<KitInput>
-    export type GenerateKitMutationError = ErrorType<ApiError>
+    export type GenerateKitMutationError = ErrorType<unknown>
 
     /**
  * @summary Generate outreach kit (streams SSE cold outreach text, resolves to saved Job)
  */
-export const useGenerateKit = <TError = ErrorType<ApiError>,
+export const useGenerateKit = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateKit>>, TError,{data: BodyType<KitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof generateKit>>,
@@ -1089,36 +1164,113 @@ export const useUpdateJob = <TError = ErrorType<ApiError>,
       return useMutation(getUpdateJobMutationOptions(options));
     }
 
-export const getCreateSubscriptionUrl = () => {
+export const getGetVapidPublicKeyUrl = () => {
 
 
 
 
-  return `/api/subscription`
+  return `/api/push/vapid-public-key`
 }
 
 /**
- * @summary Activate subscription after Dodo Payments success
+ * @summary Public key the frontend needs to create a push subscription
  */
-export const createSubscription = async (subscriptionInput: SubscriptionInput, options?: RequestInit): Promise<Session> => {
+export const getVapidPublicKey = async ( options?: RequestInit): Promise<VapidPublicKey> => {
 
-  return customFetch<Session>(getCreateSubscriptionUrl(),
+  return customFetch<VapidPublicKey>(getGetVapidPublicKeyUrl(),
   {
     ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(subscriptionInput)
+    method: 'GET'
+
+
   }
 );}
 
 
 
 
-export const getCreateSubscriptionMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSubscription>>, TError,{data: BodyType<SubscriptionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createSubscription>>, TError,{data: BodyType<SubscriptionInput>}, TContext> => {
 
-const mutationKey = ['createSubscription'];
+export const getGetVapidPublicKeyQueryKey = () => {
+    return [
+    `/api/push/vapid-public-key`
+    ] as const;
+    }
+
+
+export const getGetVapidPublicKeyQueryOptions = <TData = Awaited<ReturnType<typeof getVapidPublicKey>>, TError = ErrorType<ApiError>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getVapidPublicKey>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetVapidPublicKeyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getVapidPublicKey>>> = ({ signal }) => getVapidPublicKey({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getVapidPublicKey>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetVapidPublicKeyQueryResult = NonNullable<Awaited<ReturnType<typeof getVapidPublicKey>>>
+export type GetVapidPublicKeyQueryError = ErrorType<ApiError>
+
+
+/**
+ * @summary Public key the frontend needs to create a push subscription
+ */
+
+export function useGetVapidPublicKey<TData = Awaited<ReturnType<typeof getVapidPublicKey>>, TError = ErrorType<ApiError>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getVapidPublicKey>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetVapidPublicKeyQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSubscribePushUrl = () => {
+
+
+
+
+  return `/api/push/subscribe`
+}
+
+/**
+ * @summary Save a browser push subscription
+ */
+export const subscribePush = async (pushSubscribeInput: PushSubscribeInput, options?: RequestInit): Promise<PushAck> => {
+
+  return customFetch<PushAck>(getSubscribePushUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(pushSubscribeInput)
+  }
+);}
+
+
+
+
+export const getSubscribePushMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof subscribePush>>, TError,{data: BodyType<PushSubscribeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof subscribePush>>, TError,{data: BodyType<PushSubscribeInput>}, TContext> => {
+
+const mutationKey = ['subscribePush'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -1128,10 +1280,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSubscription>>, {data: BodyType<SubscriptionInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof subscribePush>>, {data: BodyType<PushSubscribeInput>}> = (props) => {
           const {data} = props ?? {};
 
-          return  createSubscription(data,requestOptions)
+          return  subscribePush(data,requestOptions)
         }
 
 
@@ -1141,21 +1293,231 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type CreateSubscriptionMutationResult = NonNullable<Awaited<ReturnType<typeof createSubscription>>>
-    export type CreateSubscriptionMutationBody = BodyType<SubscriptionInput>
-    export type CreateSubscriptionMutationError = ErrorType<unknown>
+    export type SubscribePushMutationResult = NonNullable<Awaited<ReturnType<typeof subscribePush>>>
+    export type SubscribePushMutationBody = BodyType<PushSubscribeInput>
+    export type SubscribePushMutationError = ErrorType<ApiError>
 
     /**
- * @summary Activate subscription after Dodo Payments success
+ * @summary Save a browser push subscription
  */
-export const useCreateSubscription = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSubscription>>, TError,{data: BodyType<SubscriptionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useSubscribePush = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof subscribePush>>, TError,{data: BodyType<PushSubscribeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
-        Awaited<ReturnType<typeof createSubscription>>,
+        Awaited<ReturnType<typeof subscribePush>>,
         TError,
-        {data: BodyType<SubscriptionInput>},
+        {data: BodyType<PushSubscribeInput>},
         TContext
       > => {
-      return useMutation(getCreateSubscriptionMutationOptions(options));
+      return useMutation(getSubscribePushMutationOptions(options));
+    }
+
+export const getUnsubscribePushUrl = () => {
+
+
+
+
+  return `/api/push/unsubscribe`
+}
+
+/**
+ * @summary Remove a browser push subscription
+ */
+export const unsubscribePush = async (pushUnsubscribeInput: PushUnsubscribeInput, options?: RequestInit): Promise<PushAck> => {
+
+  return customFetch<PushAck>(getUnsubscribePushUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(pushUnsubscribeInput)
+  }
+);}
+
+
+
+
+export const getUnsubscribePushMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unsubscribePush>>, TError,{data: BodyType<PushUnsubscribeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unsubscribePush>>, TError,{data: BodyType<PushUnsubscribeInput>}, TContext> => {
+
+const mutationKey = ['unsubscribePush'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unsubscribePush>>, {data: BodyType<PushUnsubscribeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  unsubscribePush(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnsubscribePushMutationResult = NonNullable<Awaited<ReturnType<typeof unsubscribePush>>>
+    export type UnsubscribePushMutationBody = BodyType<PushUnsubscribeInput>
+    export type UnsubscribePushMutationError = ErrorType<ApiError>
+
+    /**
+ * @summary Remove a browser push subscription
+ */
+export const useUnsubscribePush = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unsubscribePush>>, TError,{data: BodyType<PushUnsubscribeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unsubscribePush>>,
+        TError,
+        {data: BodyType<PushUnsubscribeInput>},
+        TContext
+      > => {
+      return useMutation(getUnsubscribePushMutationOptions(options));
+    }
+
+export const getSendTestPushUrl = () => {
+
+
+
+
+  return `/api/push/test`
+}
+
+/**
+ * @summary Send an immediate test push notification to one subscription
+ */
+export const sendTestPush = async (pushUnsubscribeInput: PushUnsubscribeInput, options?: RequestInit): Promise<PushSentAck> => {
+
+  return customFetch<PushSentAck>(getSendTestPushUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(pushUnsubscribeInput)
+  }
+);}
+
+
+
+
+export const getSendTestPushMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendTestPush>>, TError,{data: BodyType<PushUnsubscribeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof sendTestPush>>, TError,{data: BodyType<PushUnsubscribeInput>}, TContext> => {
+
+const mutationKey = ['sendTestPush'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof sendTestPush>>, {data: BodyType<PushUnsubscribeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  sendTestPush(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SendTestPushMutationResult = NonNullable<Awaited<ReturnType<typeof sendTestPush>>>
+    export type SendTestPushMutationBody = BodyType<PushUnsubscribeInput>
+    export type SendTestPushMutationError = ErrorType<ApiError>
+
+    /**
+ * @summary Send an immediate test push notification to one subscription
+ */
+export const useSendTestPush = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof sendTestPush>>, TError,{data: BodyType<PushUnsubscribeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof sendTestPush>>,
+        TError,
+        {data: BodyType<PushUnsubscribeInput>},
+        TContext
+      > => {
+      return useMutation(getSendTestPushMutationOptions(options));
+    }
+
+export const getCreateCheckoutSessionUrl = () => {
+
+
+
+
+  return `/api/subscription/checkout`
+}
+
+/**
+ * @summary Create a Dodo Payments checkout session for the current session
+ */
+export const createCheckoutSession = async ( options?: RequestInit): Promise<CheckoutSession> => {
+
+  return customFetch<CheckoutSession>(getCreateCheckoutSessionUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCreateCheckoutSessionMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCheckoutSession>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCheckoutSession>>, TError,void, TContext> => {
+
+const mutationKey = ['createCheckoutSession'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCheckoutSession>>, void> = () => {
+
+
+          return  createCheckoutSession(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCheckoutSessionMutationResult = NonNullable<Awaited<ReturnType<typeof createCheckoutSession>>>
+
+    export type CreateCheckoutSessionMutationError = ErrorType<ApiError>
+
+    /**
+ * @summary Create a Dodo Payments checkout session for the current session
+ */
+export const useCreateCheckoutSession = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCheckoutSession>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCheckoutSession>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateCheckoutSessionMutationOptions(options));
     }
 

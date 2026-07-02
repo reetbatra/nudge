@@ -3,6 +3,9 @@ import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
+import { PointsBadge } from "@/components/PointsBadge";
+import { NotificationSetup } from "@/components/NotificationSetup";
+import { UpgradeButton } from "@/components/UpgradeButton";
 
 export function Header() {
   const [location] = useLocation();
@@ -12,7 +15,6 @@ export function Header() {
     { href: "/", label: "Dump" },
     { href: "/today", label: "Today" },
     { href: "/board", label: "Board" },
-    { href: "/paywall", label: "Subscription" },
   ];
 
   return (
@@ -39,13 +41,18 @@ export function Header() {
           ))}
         </nav>
 
-        {/* Mobile hamburger */}
-        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-          <SheetTrigger asChild className="md:hidden">
-            <Button variant="ghost" size="icon">
-              <Menu className="w-5 h-5" />
-            </Button>
-          </SheetTrigger>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <PointsBadge />
+          <UpgradeButton />
+          <NotificationSetup />
+
+          {/* Mobile hamburger */}
+          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+            <SheetTrigger asChild className="md:hidden">
+              <Button variant="ghost" size="icon">
+                <Menu className="w-5 h-5" />
+              </Button>
+            </SheetTrigger>
           <SheetContent side="right" className="w-64">
             <div className="flex flex-col gap-4 mt-8">
               <span className="font-serif text-xl font-bold text-primary italic mb-4">
@@ -67,7 +74,8 @@ export function Header() {
               ))}
             </div>
           </SheetContent>
-        </Sheet>
+          </Sheet>
+        </div>
       </div>
     </header>
   );

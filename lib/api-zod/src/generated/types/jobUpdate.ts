@@ -18,5 +18,4 @@ export interface JobUpdate {
   resumeTodo?: string | null;
   /** @nullable */
   referralStatus?: JobUpdateReferralStatus;
-  isPublic?: boolean;
 }

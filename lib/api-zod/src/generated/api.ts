@@ -21,11 +21,9 @@ export const HealthCheckResponse = zod.object({
  */
 export const GetSessionResponse = zod.object({
   "sessionId": zod.string(),
-  "kitCount": zod.number(),
-  "isSubscribed": zod.boolean(),
-  "trialEndAt": zod.coerce.date().nullish(),
-  "dodoSubscriptionId": zod.string().nullish(),
-  "userEmail": zod.string().nullish()
+  "userEmail": zod.string().nullish(),
+  "momentumPoints": zod.number().describe('Cumulative points from dumps\/outreach\/applications — never decreases'),
+  "isSubscribed": zod.boolean()
 })
 
 
@@ -38,11 +36,9 @@ export const PatchSessionBody = zod.object({
 
 export const PatchSessionResponse = zod.object({
   "sessionId": zod.string(),
-  "kitCount": zod.number(),
-  "isSubscribed": zod.boolean(),
-  "trialEndAt": zod.coerce.date().nullish(),
-  "dodoSubscriptionId": zod.string().nullish(),
-  "userEmail": zod.string().nullish()
+  "userEmail": zod.string().nullish(),
+  "momentumPoints": zod.number().describe('Cumulative points from dumps\/outreach\/applications — never decreases'),
+  "isSubscribed": zod.boolean()
 })
 
 
@@ -72,7 +68,8 @@ export const ListJobsResponseItem = zod.object({
   "archiveReason": zod.string().nullish(),
   "archiveNote": zod.string().nullish(),
   "isDemo": zod.boolean().optional(),
-  "isPublic": zod.boolean().optional()
+  "jobTrack": zod.enum(['devrel', 'fde', 'product', 'other']).optional(),
+  "snoozedUntil": zod.coerce.date().nullish()
 })
 export const ListJobsResponse = zod.array(ListJobsResponseItem)
 
@@ -103,7 +100,43 @@ export const GetTodaysNudgeResponse = zod.object({
   "archiveReason": zod.string().nullish(),
   "archiveNote": zod.string().nullish(),
   "isDemo": zod.boolean().optional(),
-  "isPublic": zod.boolean().optional()
+  "jobTrack": zod.enum(['devrel', 'fde', 'product', 'other']).optional(),
+  "snoozedUntil": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Defer today's nudge for this job until tomorrow — no status change
+ */
+export const SnoozeJobParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const SnoozeJobResponse = zod.object({
+  "id": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "rawInput": zod.string().nullish(),
+  "sourcePlatform": zod.union([zod.literal('linkedin'),zod.literal('twitter'),zod.literal('job_site'),zod.literal('text'),zod.literal(null)]).nullish(),
+  "sentBy": zod.string().nullish(),
+  "senderContext": zod.string().nullish(),
+  "company": zod.string(),
+  "role": zod.string(),
+  "actionType": zod.enum(['apply', 'connect', 'refer']),
+  "contactPerson": zod.string().nullish(),
+  "coldOutreach": zod.string(),
+  "referralAsk": zod.string().nullish(),
+  "resumeTodo": zod.string(),
+  "followUpDate": zod.coerce.date(),
+  "followUpEmail": zod.string().nullish(),
+  "emailSentAt": zod.coerce.date().nullish(),
+  "status": zod.enum(['new', 'outreach', 'in_progress', 'applied', 'following_up', 'done', 'passed']),
+  "referralStatus": zod.union([zod.literal('requested'),zod.literal('submitted'),zod.literal('no_response'),zod.literal(null)]).nullish(),
+  "isArchived": zod.boolean().optional(),
+  "archiveReason": zod.string().nullish(),
+  "archiveNote": zod.string().nullish(),
+  "isDemo": zod.boolean().optional(),
+  "jobTrack": zod.enum(['devrel', 'fde', 'product', 'other']).optional(),
+  "snoozedUntil": zod.coerce.date().nullish()
 })
 
 
@@ -142,7 +175,8 @@ export const PassJobResponse = zod.object({
   "archiveReason": zod.string().nullish(),
   "archiveNote": zod.string().nullish(),
   "isDemo": zod.boolean().optional(),
-  "isPublic": zod.boolean().optional()
+  "jobTrack": zod.enum(['devrel', 'fde', 'product', 'other']).optional(),
+  "snoozedUntil": zod.coerce.date().nullish()
 })
 
 
@@ -174,7 +208,8 @@ export const ParseJobResponse = zod.object({
   "role": zod.string(),
   "actionType": zod.enum(['apply', 'connect', 'refer']),
   "contactPerson": zod.string().nullish(),
-  "sourcePlatform": zod.enum(['linkedin', 'twitter', 'job_site', 'text'])
+  "sourcePlatform": zod.enum(['linkedin', 'twitter', 'job_site', 'text']),
+  "jobTrack": zod.enum(['devrel', 'fde', 'product', 'other']).optional()
 })
 
 
@@ -192,7 +227,8 @@ export const ParseJobImageResponse = zod.object({
   "role": zod.string(),
   "actionType": zod.enum(['apply', 'connect', 'refer']),
   "contactPerson": zod.string().nullish(),
-  "sourcePlatform": zod.enum(['linkedin', 'twitter', 'job_site', 'text'])
+  "sourcePlatform": zod.enum(['linkedin', 'twitter', 'job_site', 'text']),
+  "jobTrack": zod.enum(['devrel', 'fde', 'product', 'other']).optional()
 })
 
 
@@ -208,7 +244,8 @@ export const GenerateKitBody = zod.object({
   "role": zod.string(),
   "actionType": zod.enum(['apply', 'connect', 'refer']),
   "contactPerson": zod.string().nullish(),
-  "sourcePlatform": zod.enum(['linkedin', 'twitter', 'job_site', 'text'])
+  "sourcePlatform": zod.enum(['linkedin', 'twitter', 'job_site', 'text']),
+  "jobTrack": zod.enum(['devrel', 'fde', 'product', 'other']).optional()
 }).optional()
 })
 
@@ -235,7 +272,8 @@ export const GenerateKitResponse = zod.object({
   "archiveReason": zod.string().nullish(),
   "archiveNote": zod.string().nullish(),
   "isDemo": zod.boolean().optional(),
-  "isPublic": zod.boolean().optional()
+  "jobTrack": zod.enum(['devrel', 'fde', 'product', 'other']).optional(),
+  "snoozedUntil": zod.coerce.date().nullish()
 })
 
 
@@ -253,7 +291,8 @@ export const QuickCreateJobBody = zod.object({
   "contactPerson": zod.string().nullish(),
   "sentBy": zod.string().nullish(),
   "coldOutreach": zod.string().nullish(),
-  "referralAsk": zod.string().nullish()
+  "referralAsk": zod.string().nullish(),
+  "jobTrack": zod.enum(['devrel', 'fde', 'product', 'other']).optional()
 })
 
 export const QuickCreateJobResponse = zod.object({
@@ -279,7 +318,8 @@ export const QuickCreateJobResponse = zod.object({
   "archiveReason": zod.string().nullish(),
   "archiveNote": zod.string().nullish(),
   "isDemo": zod.boolean().optional(),
-  "isPublic": zod.boolean().optional()
+  "jobTrack": zod.enum(['devrel', 'fde', 'product', 'other']).optional(),
+  "snoozedUntil": zod.coerce.date().nullish()
 })
 
 
@@ -330,7 +370,8 @@ export const GetJobResponse = zod.object({
   "archiveReason": zod.string().nullish(),
   "archiveNote": zod.string().nullish(),
   "isDemo": zod.boolean().optional(),
-  "isPublic": zod.boolean().optional()
+  "jobTrack": zod.enum(['devrel', 'fde', 'product', 'other']).optional(),
+  "snoozedUntil": zod.coerce.date().nullish()
 })
 
 
@@ -346,8 +387,7 @@ export const UpdateJobBody = zod.object({
   "company": zod.string().nullish(),
   "role": zod.string().nullish(),
   "resumeTodo": zod.string().nullish(),
-  "referralStatus": zod.union([zod.literal('requested'),zod.literal('submitted'),zod.literal('no_response'),zod.literal(null)]).nullish(),
-  "isPublic": zod.boolean().optional()
+  "referralStatus": zod.union([zod.literal('requested'),zod.literal('submitted'),zod.literal('no_response'),zod.literal(null)]).nullish()
 })
 
 export const UpdateJobResponse = zod.object({
@@ -373,24 +413,68 @@ export const UpdateJobResponse = zod.object({
   "archiveReason": zod.string().nullish(),
   "archiveNote": zod.string().nullish(),
   "isDemo": zod.boolean().optional(),
-  "isPublic": zod.boolean().optional()
+  "jobTrack": zod.enum(['devrel', 'fde', 'product', 'other']).optional(),
+  "snoozedUntil": zod.coerce.date().nullish()
 })
 
 
 /**
- * @summary Activate subscription after Dodo Payments success
+ * @summary Public key the frontend needs to create a push subscription
  */
-export const CreateSubscriptionBody = zod.object({
-  "subscriptionId": zod.string()
+export const GetVapidPublicKeyResponse = zod.object({
+  "publicKey": zod.string()
 })
 
-export const CreateSubscriptionResponse = zod.object({
-  "sessionId": zod.string(),
-  "kitCount": zod.number(),
-  "isSubscribed": zod.boolean(),
-  "trialEndAt": zod.coerce.date().nullish(),
-  "dodoSubscriptionId": zod.string().nullish(),
-  "userEmail": zod.string().nullish()
+
+/**
+ * @summary Save a browser push subscription
+ */
+export const SubscribePushBody = zod.object({
+  "subscription": zod.object({
+  "endpoint": zod.string(),
+  "keys": zod.object({
+  "p256dh": zod.string(),
+  "auth": zod.string()
+})
+})
+})
+
+export const SubscribePushResponse = zod.object({
+  "subscribed": zod.boolean().optional(),
+  "unsubscribed": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Remove a browser push subscription
+ */
+export const UnsubscribePushBody = zod.object({
+  "endpoint": zod.string()
+})
+
+export const UnsubscribePushResponse = zod.object({
+  "subscribed": zod.boolean().optional(),
+  "unsubscribed": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Send an immediate test push notification to one subscription
+ */
+export const SendTestPushBody = zod.object({
+  "endpoint": zod.string()
+})
+
+export const SendTestPushResponse = zod.object({
+  "sent": zod.boolean()
+})
+
+
+/**
+ * @summary Create a Dodo Payments checkout session for the current session
+ */
+export const CreateCheckoutSessionResponse = zod.object({
+  "checkoutUrl": zod.string()
 })
 
 

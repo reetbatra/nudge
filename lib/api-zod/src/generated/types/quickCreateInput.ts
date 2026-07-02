@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { QuickCreateInputActionType } from './quickCreateInputActionType';
+import type { QuickCreateInputJobTrack } from './quickCreateInputJobTrack';
 import type { QuickCreateInputStatus } from './quickCreateInputStatus';
 
 export interface QuickCreateInput {
@@ -21,4 +22,5 @@ export interface QuickCreateInput {
   coldOutreach?: string | null;
   /** @nullable */
   referralAsk?: string | null;
+  jobTrack?: QuickCreateInputJobTrack;
 }

@@ -4,14 +4,13 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { KitProvider } from "@/context/KitContext";
 import { Header } from "@/components/layout/Header";
+import { AccessGate } from "@/components/AccessGate";
 
 import Dump from "@/pages/Dump";
 import Loading from "@/pages/Loading";
 import Kit from "@/pages/Kit";
-import SharedKit from "@/pages/SharedKit";
 import Board from "@/pages/Board";
 import Today from "@/pages/Today";
-import Paywall from "@/pages/Paywall";
 import NotFound from "@/pages/not-found";
 
 const queryClient = new QueryClient();
@@ -27,10 +26,8 @@ function Router() {
           <Route path="/" component={Dump} />
           <Route path="/loading" component={Loading} />
           <Route path="/kit/:id" component={Kit} />
-          <Route path="/share/kit/:id" component={SharedKit} />
           <Route path="/board" component={Board} />
           <Route path="/today" component={Today} />
-          <Route path="/paywall" component={Paywall} />
           <Route component={NotFound} />
         </Switch>
       </main>
@@ -46,9 +43,11 @@ function App() {
     <WouterRouter base={basePath}>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <KitProvider>
-            <Router />
-          </KitProvider>
+          <AccessGate>
+            <KitProvider>
+              <Router />
+            </KitProvider>
+          </AccessGate>
         </TooltipProvider>
         <Toaster />
       </QueryClientProvider>

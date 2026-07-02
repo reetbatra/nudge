@@ -77,6 +77,7 @@ type ParsedJob = {
   actionType: string;
   contactPerson: string | null;
   sourcePlatform: string;
+  jobTrack?: string;
 };
 
 export default function Loading() {
@@ -106,7 +107,7 @@ export default function Loading() {
     setBatchDone(0);
     setBatchMode(false);
 
-    const { rawInput, sentBy, senderContext, imageBase64 } = inputPayload;
+    const { rawInput, sentBy, senderContext, imageBase64, jobTrackOverride } = inputPayload;
     const baseUrl = import.meta.env.BASE_URL;
 
     let content = overrideContent ?? rawInput;
@@ -150,6 +151,10 @@ export default function Loading() {
           return;
         }
 
+        if (jobTrackOverride) {
+          jobs = jobs.map((j) => ({ ...j, jobTrack: jobTrackOverride }));
+        }
+
         if (!isMounted) return;
 
         if (jobs.length === 1) {
@@ -165,11 +170,6 @@ export default function Loading() {
             const errData = (await generateRes.json().catch(() => ({ error: "Generation failed" }))) as {
               error?: string;
             };
-            if (generateRes.status === 402) {
-              toast({ title: "Kit limit reached", description: "Subscribe to keep generating kits." });
-              navigate("/paywall");
-              return;
-            }
             throw new Error(errData?.error ?? "Generation failed");
           }
 
@@ -216,15 +216,6 @@ export default function Loading() {
                 parsed: job,
               }),
             });
-
-            if (generateRes.status === 402) {
-              // Kit limit reached mid-batch
-              toast({
-                title: "Kit limit reached",
-                description: `${createdJobIds.length} kit${createdJobIds.length > 1 ? "s" : ""} created. Subscribe to generate more.`,
-              });
-              break;
-            }
 
             if (!generateRes.ok) {
               failedJobs.push(`${job.company} - ${job.role}`);
@@ -300,6 +291,9 @@ export default function Loading() {
 
       if (parseRes.ok) {
         parsedJob = await parseRes.json() as ParsedJob;
+        if (jobTrackOverride) {
+          parsedJob = { ...parsedJob, jobTrack: jobTrackOverride };
+        }
       } else {
         const parseErr = await parseRes.json().catch(() => ({})) as { error?: string };
         const errMsg = parseErr?.error ?? "Could not parse job info";
@@ -321,11 +315,6 @@ export default function Loading() {
         const errData = (await generateRes.json().catch(() => ({ error: "Generation failed" }))) as {
           error?: string;
         };
-        if (generateRes.status === 402) {
-          toast({ title: "Kit limit reached", description: "Subscribe to keep generating kits." });
-          navigate("/paywall");
-          return;
-        }
         throw new Error(errData?.error ?? "Generation failed");
       }
 

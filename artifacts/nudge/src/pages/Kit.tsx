@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useGetJob, useUpdateJob, usePassJob, getGetJobQueryKey, getListJobsQueryKey, JobUpdate } from "@workspace/api-client-react";
+import { useGetJob, useUpdateJob, usePassJob, getGetJobQueryKey, getListJobsQueryKey, getGetSessionQueryKey, JobUpdate } from "@workspace/api-client-react";
 import { useLocation, useParams } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,8 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
-import { Copy, ArrowRight, Briefcase, FileText, Users, CheckCheck, Pencil, Check, Share2, Clock, Mail, X, CircleDot, CheckCircle2, XCircle } from "lucide-react";
+import { Copy, ArrowRight, Briefcase, FileText, Users, CheckCheck, Pencil, Check, Clock, Mail, X, CircleDot, CheckCircle2, XCircle } from "lucide-react";
 import { format } from "date-fns";
+import { JobTrackBadge } from "@/components/JobTrack";
 
 const REFERRAL_CYCLE: Record<string, string> = {
   requested: "submitted",
@@ -160,20 +161,6 @@ export default function Kit() {
     toast({ title: `${type} copied to clipboard` });
   };
 
-  const handleShare = () => {
-    updateJob.mutate(
-      { id: job.id, data: { isPublic: true } },
-      {
-        onSuccess: () => {
-          const base = import.meta.env.BASE_URL.replace(/\/$/, "");
-          const shareUrl = `${window.location.origin}${base}/share/kit/${job.id}`;
-          navigator.clipboard.writeText(shareUrl);
-          toast({ title: "Share link copied!", description: "Anyone with the link can view this kit." });
-        },
-      }
-    );
-  };
-
   const handleMarkApplied = () => {
     updateJob.mutate(
       { id: job.id, data: { status: "applied" } },
@@ -181,6 +168,7 @@ export default function Kit() {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(job.id) });
           queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
           toast({ title: "Marked as Applied" });
           navigate("/board");
         },
@@ -244,6 +232,7 @@ export default function Kit() {
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(job.id) });
+          queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
           toast({ title: `Referral: ${REFERRAL_LABELS[next]}` });
         },
       }
@@ -270,6 +259,7 @@ export default function Kit() {
             >
               {actionLabel[job.actionType] ?? job.actionType}
             </Badge>
+            <JobTrackBadge track={job.jobTrack} />
           </div>
           <div className="text-lg text-muted-foreground flex items-center gap-2">
             <Briefcase className="w-5 h-5" />
@@ -301,15 +291,6 @@ export default function Kit() {
           >
             <ArrowRight className="w-4 h-4" />
             Save for Later
-          </Button>
-          <Button
-            variant="outline"
-            onClick={handleShare}
-            disabled={updateJob.isPending}
-            className="gap-2 w-full sm:w-auto"
-          >
-            <Share2 className="w-4 h-4" />
-            {job.isPublic ? "Copy Share Link" : "Share Kit"}
           </Button>
           <Button
             variant="outline"

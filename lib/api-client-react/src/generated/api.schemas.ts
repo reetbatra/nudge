@@ -15,14 +15,11 @@ export interface ApiError {
 
 export interface Session {
   sessionId: string;
-  kitCount: number;
-  isSubscribed: boolean;
-  /** @nullable */
-  trialEndAt?: string | null;
-  /** @nullable */
-  dodoSubscriptionId?: string | null;
   /** @nullable */
   userEmail?: string | null;
+  /** Cumulative points from dumps/outreach/applications — never decreases */
+  momentumPoints: number;
+  isSubscribed: boolean;
 }
 
 /**
@@ -72,6 +69,16 @@ export const JobReferralStatus = {
   no_response: 'no_response',
 } as const;
 
+export type JobJobTrack = typeof JobJobTrack[keyof typeof JobJobTrack];
+
+
+export const JobJobTrack = {
+  devrel: 'devrel',
+  fde: 'fde',
+  product: 'product',
+  other: 'other',
+} as const;
+
 export interface Job {
   id: string;
   createdAt: string;
@@ -106,7 +113,9 @@ export interface Job {
   /** @nullable */
   archiveNote?: string | null;
   isDemo?: boolean;
-  isPublic?: boolean;
+  jobTrack?: JobJobTrack;
+  /** @nullable */
+  snoozedUntil?: string | null;
 }
 
 export interface UrlFetchInput {
@@ -156,6 +165,16 @@ export const ParsedJobSourcePlatform = {
   text: 'text',
 } as const;
 
+export type ParsedJobJobTrack = typeof ParsedJobJobTrack[keyof typeof ParsedJobJobTrack];
+
+
+export const ParsedJobJobTrack = {
+  devrel: 'devrel',
+  fde: 'fde',
+  product: 'product',
+  other: 'other',
+} as const;
+
 export interface ParsedJob {
   company: string;
   role: string;
@@ -163,6 +182,7 @@ export interface ParsedJob {
   /** @nullable */
   contactPerson?: string | null;
   sourcePlatform: ParsedJobSourcePlatform;
+  jobTrack?: ParsedJobJobTrack;
 }
 
 export interface KitInput {
@@ -209,7 +229,6 @@ export interface JobUpdate {
   resumeTodo?: string | null;
   /** @nullable */
   referralStatus?: JobUpdateReferralStatus;
-  isPublic?: boolean;
 }
 
 export interface PassJobInput {
@@ -257,6 +276,16 @@ export const QuickCreateInputStatus = {
   passed: 'passed',
 } as const;
 
+export type QuickCreateInputJobTrack = typeof QuickCreateInputJobTrack[keyof typeof QuickCreateInputJobTrack];
+
+
+export const QuickCreateInputJobTrack = {
+  devrel: 'devrel',
+  fde: 'fde',
+  product: 'product',
+  other: 'other',
+} as const;
+
 export interface QuickCreateInput {
   company: string;
   role: string;
@@ -270,13 +299,45 @@ export interface QuickCreateInput {
   coldOutreach?: string | null;
   /** @nullable */
   referralAsk?: string | null;
+  jobTrack?: QuickCreateInputJobTrack;
+}
+
+export interface VapidPublicKey {
+  publicKey: string;
+}
+
+export interface PushKeys {
+  p256dh: string;
+  auth: string;
+}
+
+export type PushSubscribeInputSubscription = {
+  endpoint: string;
+  keys: PushKeys;
+};
+
+export interface PushSubscribeInput {
+  subscription: PushSubscribeInputSubscription;
+}
+
+export interface PushUnsubscribeInput {
+  endpoint: string;
+}
+
+export interface PushAck {
+  subscribed?: boolean;
+  unsubscribed?: boolean;
+}
+
+export interface PushSentAck {
+  sent: boolean;
 }
 
 export interface SessionPatchInput {
   userEmail?: string;
 }
 
-export interface SubscriptionInput {
-  subscriptionId: string;
+export interface CheckoutSession {
+  checkoutUrl: string;
 }
 

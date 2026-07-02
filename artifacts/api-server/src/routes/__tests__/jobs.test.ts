@@ -23,8 +23,8 @@ vi.mock("@workspace/db", () => ({
 }));
 
 vi.mock("@workspace/db/schema", () => ({
-  jobsTable: { id: "id", sessionId: "session_id", isPublic: "is_public" },
-  sessionsTable: { id: "id", kitCount: "kit_count" },
+  jobsTable: { id: "id", sessionId: "session_id" },
+  sessionsTable: { id: "id" },
 }));
 
 vi.mock("drizzle-orm", () => ({
@@ -37,16 +37,8 @@ import app from "../../app";
 
 const MOCK_SESSION_ID = "test-session-001";
 
-const makeSession = (overrides: Partial<{
-  kitCount: number;
-  isSubscribed: boolean;
-  trialEndAt: Date | null;
-}> = {}) => ({
+const makeSession = (overrides: Partial<{ userEmail: string | null }> = {}) => ({
   id: MOCK_SESSION_ID,
-  kitCount: 0,
-  isSubscribed: false,
-  trialEndAt: null,
-  dodoSubscriptionId: null,
   userEmail: null,
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -73,7 +65,6 @@ const makeJob = (overrides: Partial<Record<string, unknown>> = {}) => ({
   emailSentAt: null,
   status: "new",
   isDemo: false,
-  isPublic: false,
   ...overrides,
 });
 
@@ -129,16 +120,15 @@ function setupGenerate(session: ReturnType<typeof makeSession>, job: ReturnType<
 describe("POST /api/jobs/generate — valid LinkedIn job URL flow", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    delete process.env["ANTHROPIC_API_KEY"];
-    process.env["Z_AI_API_KEY"] = "valid-test-key";
+    process.env["ANTHROPIC_API_KEY"] = "valid-test-key";
   });
 
   afterEach(() => {
-    delete process.env["Z_AI_API_KEY"];
+    delete process.env["ANTHROPIC_API_KEY"];
   });
 
   it("streams cold outreach chunks, saves job to DB, and returns job id in final SSE event", async () => {
-    const session = makeSession({ kitCount: 0 });
+    const session = makeSession();
     const job = makeJob();
     setupGenerate(session, job);
 
@@ -191,12 +181,13 @@ describe("POST /api/jobs/generate — valid LinkedIn job URL flow", () => {
 describe("POST /api/jobs/generate — missing or invalid API key", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    delete process.env["BYNARA_API_KEY"];
     delete process.env["ANTHROPIC_API_KEY"];
-    delete process.env["Z_AI_API_KEY"];
+    delete process.env["OPENAI_API_KEY"];
   });
 
   it("returns 500 with a clear error message when no API key is configured", async () => {
-    const session = makeSession({ kitCount: 0 });
+    const session = makeSession();
     mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
     mockDbUpdate.mockReturnValue(makeUpdateChain([session]));
 
@@ -220,9 +211,9 @@ describe("POST /api/jobs/generate — missing or invalid API key", () => {
   });
 
   it("emits SSE error event with unauthorized message when API key is invalid (401)", async () => {
-    process.env["Z_AI_API_KEY"] = "bad-key";
+    process.env["ANTHROPIC_API_KEY"] = "bad-key";
 
-    const session = makeSession({ kitCount: 0 });
+    const session = makeSession();
     mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
     mockDbUpdate.mockReturnValue(makeUpdateChain([session]));
 
@@ -251,135 +242,18 @@ describe("POST /api/jobs/generate — missing or invalid API key", () => {
     const event = JSON.parse(errorLines[0].slice(6)) as { error: string };
     expect(event.error).toMatch(/invalid or unauthorized/i);
 
-    delete process.env["Z_AI_API_KEY"];
-  });
-});
-
-describe("POST /api/jobs/generate — kit limit enforcement (free tier)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    process.env["Z_AI_API_KEY"] = "valid-test-key";
-  });
-
-  afterEach(() => {
-    delete process.env["Z_AI_API_KEY"];
-  });
-
-  it("returns 402 when kitCount is 3 and user is not subscribed and not in trial", async () => {
-    const session = makeSession({ kitCount: 3, isSubscribed: false, trialEndAt: null });
-    mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
-
-    const res = await request(app)
-      .post("/api/jobs/generate")
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({
-        rawInput: "Engineer at Google",
-        parsed: {
-          company: "Google",
-          role: "Engineer",
-          actionType: "apply",
-          contactPerson: null,
-          sourcePlatform: "text",
-        },
-      });
-
-    expect(res.status).toBe(402);
-    expect(res.body.error).toMatch(/kit limit reached/i);
-    expect(mockOpenAICreate).not.toHaveBeenCalled();
-  });
-
-  it("returns 402 when kitCount is above 3 and user is not subscribed", async () => {
-    const session = makeSession({ kitCount: 5, isSubscribed: false, trialEndAt: null });
-    mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
-
-    const res = await request(app)
-      .post("/api/jobs/generate")
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({
-        rawInput: "Engineer at Facebook",
-        parsed: {
-          company: "Facebook",
-          role: "Engineer",
-          actionType: "apply",
-          contactPerson: null,
-          sourcePlatform: "text",
-        },
-      });
-
-    expect(res.status).toBe(402);
-    expect(res.body.error).toMatch(/kit limit reached/i);
-  });
-
-  it("allows generation when isSubscribed is true even if kitCount exceeds 3", async () => {
-    const session = makeSession({ kitCount: 10, isSubscribed: true });
-    const job = makeJob({ id: "subscribed-job-001" });
-    setupGenerate(session, job);
-
-    let callCount = 0;
-    mockOpenAICreate.mockImplementation(async () => {
-      callCount++;
-      if (callCount === 1) return makeAsyncSSEStream(["Subscribed user kit!"]);
-      return { choices: [{ message: { content: "• Update resume" } }] };
-    });
-
-    const res = await request(app)
-      .post("/api/jobs/generate")
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({
-        rawInput: "Engineer at Google",
-        parsed: {
-          company: "Google",
-          role: "Engineer",
-          actionType: "apply",
-          contactPerson: null,
-          sourcePlatform: "text",
-        },
-      });
-
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('"job"');
-  });
-
-  it("allows generation when an active trial is set even if kitCount exceeds 3", async () => {
-    const trialEnd = new Date(Date.now() + 2 * 86400000);
-    const session = makeSession({ kitCount: 5, isSubscribed: false, trialEndAt: trialEnd });
-    const job = makeJob({ id: "trial-job-001" });
-    setupGenerate(session, job);
-
-    let callCount = 0;
-    mockOpenAICreate.mockImplementation(async () => {
-      callCount++;
-      if (callCount === 1) return makeAsyncSSEStream(["Trial kit!"]);
-      return { choices: [{ message: { content: "• Update resume" } }] };
-    });
-
-    const res = await request(app)
-      .post("/api/jobs/generate")
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({
-        rawInput: "Engineer at Meta",
-        parsed: {
-          company: "Meta",
-          role: "Engineer",
-          actionType: "apply",
-          contactPerson: null,
-          sourcePlatform: "text",
-        },
-      });
-
-    expect(res.status).toBe(200);
-    expect(res.text).toContain('"job"');
+    delete process.env["ANTHROPIC_API_KEY"];
   });
 });
 
 describe("PATCH /api/jobs/:id — status update reflected on Board", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env["Z_AI_API_KEY"] = "valid-test-key";
+    process.env["ANTHROPIC_API_KEY"] = "valid-test-key";
   });
 
   afterEach(() => {
-    delete process.env["Z_AI_API_KEY"];
+    delete process.env["ANTHROPIC_API_KEY"];
   });
 
   it("updates job status to 'applied' and returns updated job", async () => {
@@ -401,27 +275,6 @@ describe("PATCH /api/jobs/:id — status update reflected on Board", () => {
     expect(res.body.id).toBe(existingJob.id);
     expect(updateChain.set).toHaveBeenCalledWith(
       expect.objectContaining({ status: "applied" })
-    );
-  });
-
-  it("updates isPublic for share kit functionality", async () => {
-    const session = makeSession();
-    const existingJob = makeJob({ isPublic: false });
-    const updatedJob = makeJob({ isPublic: true });
-
-    mockDbSelect.mockReturnValue(makeSelectChain([[session], [existingJob]]));
-    const updateChain = makeUpdateChain([updatedJob]);
-    mockDbUpdate.mockReturnValue(updateChain);
-
-    const res = await request(app)
-      .patch(`/api/jobs/${existingJob.id}`)
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({ isPublic: true });
-
-    expect(res.status).toBe(200);
-    expect(res.body.isPublic).toBe(true);
-    expect(updateChain.set).toHaveBeenCalledWith(
-      expect.objectContaining({ isPublic: true })
     );
   });
 
@@ -463,15 +316,15 @@ describe("PATCH /api/jobs/:id — status update reflected on Board", () => {
 describe("POST /api/jobs/generate — malformed input and AI errors", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env["Z_AI_API_KEY"] = "valid-test-key";
+    process.env["ANTHROPIC_API_KEY"] = "valid-test-key";
   });
 
   afterEach(() => {
-    delete process.env["Z_AI_API_KEY"];
+    delete process.env["ANTHROPIC_API_KEY"];
   });
 
   it("returns 400 when rawInput is missing or empty", async () => {
-    const session = makeSession({ kitCount: 0 });
+    const session = makeSession();
     mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
 
     const res = await request(app)
@@ -484,7 +337,7 @@ describe("POST /api/jobs/generate — malformed input and AI errors", () => {
   });
 
   it("emits SSE error event with rate limit message when AI returns 429", async () => {
-    const session = makeSession({ kitCount: 0 });
+    const session = makeSession();
     mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
     mockDbUpdate.mockReturnValue(makeUpdateChain([session]));
 

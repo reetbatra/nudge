@@ -4,10 +4,12 @@ import {
   useGetTodaysNudge,
   usePassJob,
   useUpdateJob,
+  useSnoozeJob,
   getGetTodaysNudgeQueryKey,
   getListJobsQueryKey,
   getGetBoardStatsQueryKey,
   getGetJobQueryKey,
+  getGetSessionQueryKey,
 } from "@workspace/api-client-react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -28,8 +30,11 @@ import {
   Sparkles,
   Zap,
   Plus,
+  Moon,
 } from "lucide-react";
 import { format } from "date-fns";
+import { JobTrackBadge } from "@/components/JobTrack";
+import { AffirmationBanner } from "@/components/AffirmationBanner";
 
 const actionLabel: Record<string, string> = {
   apply: "Apply",
@@ -54,6 +59,7 @@ export default function Today() {
 
   const updateJob = useUpdateJob();
   const passJob = usePassJob();
+  const snoozeJob = useSnoozeJob();
 
   const [showPass, setShowPass] = useState(false);
   const [passMessage, setPassMessage] = useState("");
@@ -115,6 +121,9 @@ export default function Today() {
           });
           queryClient.invalidateQueries({
             queryKey: getGetBoardStatsQueryKey(),
+          });
+          queryClient.invalidateQueries({
+            queryKey: getGetSessionQueryKey(),
           });
           toast({
             title: "Marked as Applied",
@@ -179,8 +188,26 @@ export default function Today() {
     toast({ title: `${type} copied to clipboard` });
   };
 
+  const handleSnooze = () => {
+    snoozeJob.mutate(
+      { id: job.id },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: getGetTodaysNudgeQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+          toast({
+            title: "Not today — see you tomorrow",
+            description: "No status change, no guilt. It'll be back when you're ready.",
+          });
+        },
+      }
+    );
+  };
+
   return (
     <div className="container mx-auto max-w-3xl px-4 py-8">
+      <AffirmationBanner />
+
       {/* Page header */}
       <div className="mb-4 sm:mb-6 text-center">
         <Badge
@@ -209,6 +236,7 @@ export default function Today() {
                 >
                   {actionLabel[job.actionType] ?? job.actionType}
                 </Badge>
+                <JobTrackBadge track={job.jobTrack} />
                 {job.sentBy && (
                   <Badge
                     variant="outline"
@@ -334,6 +362,16 @@ export default function Today() {
           Not for Me
         </Button>
       </div>
+
+      <Button
+        variant="ghost"
+        onClick={handleSnooze}
+        disabled={snoozeJob.isPending}
+        className="gap-2 w-full mt-2 text-muted-foreground hover:text-foreground"
+      >
+        <Moon className="w-4 h-4" />
+        Not today — remind me tomorrow
+      </Button>
 
       {/* Pass dialog inline */}
       {showPass && (

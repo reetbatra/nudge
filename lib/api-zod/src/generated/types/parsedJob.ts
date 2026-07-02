@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ParsedJobActionType } from './parsedJobActionType';
+import type { ParsedJobJobTrack } from './parsedJobJobTrack';
 import type { ParsedJobSourcePlatform } from './parsedJobSourcePlatform';
 
 export interface ParsedJob {
@@ -15,4 +16,5 @@ export interface ParsedJob {
   /** @nullable */
   contactPerson?: string | null;
   sourcePlatform: ParsedJobSourcePlatform;
+  jobTrack?: ParsedJobJobTrack;
 }

@@ -5,7 +5,9 @@
  * Nudge API — job opportunity activation kit
  * OpenAPI spec version: 0.1.0
  */
+import type { PushKeys } from './pushKeys';
 
-export interface SubscriptionInput {
-  subscriptionId: string;
-}
+export type PushSubscribeInputSubscription = {
+  endpoint: string;
+  keys: PushKeys;
+};

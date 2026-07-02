@@ -27,6 +27,8 @@ export const jobsTable = pgTable("jobs", {
   archiveNote: text("archive_note"),
   isDemo: boolean("is_demo").notNull().default(false),
   isPublic: boolean("is_public").notNull().default(false),
+  jobTrack: text("job_track").notNull().default("other"),
+  snoozedUntil: timestamp("snoozed_until"),
 });
 
 export const insertJobSchema = createInsertSchema(jobsTable).omit({

@@ -1,44 +1,24 @@
 import { useState, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
-import { useGetSession } from "@workspace/api-client-react";
 import { useKitContext } from "@/context/KitContext";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Briefcase, Send, UserRound, Zap, Lock, Gift, Image, X } from "lucide-react";
-
-const FREE_KIT_LIMIT = 3;
-
-function formatTrialEnd(dateStr: string | null | undefined): string {
-  if (!dateStr) return "";
-  const d = new Date(dateStr);
-  const now = new Date();
-  const hours = Math.ceil((d.getTime() - now.getTime()) / (1000 * 60 * 60));
-  if (hours <= 0) return "";
-  if (hours < 24) return `${hours}h left`;
-  const days = Math.ceil(hours / 24);
-  return `${days}d left`;
-}
+import { Briefcase, Send, UserRound, Image, X, Compass } from "lucide-react";
+import { JobTrackSelector, type JobTrack } from "@/components/JobTrack";
 
 export default function Dump() {
   const [, navigate] = useLocation();
   const { setInputPayload } = useKitContext();
-  const { data: session, isLoading } = useGetSession();
 
   const [rawInput, setRawInput] = useState("");
   const [sentBy, setSentBy] = useState("");
   const [senderContext, setSenderContext] = useState("");
   const [imageBase64, setImageBase64] = useState<string | undefined>(undefined);
+  const [jobTrack, setJobTrack] = useState<JobTrack | undefined>(undefined);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const kitCount = session?.kitCount ?? 0;
-  const isSubscribed = session?.isSubscribed ?? false;
-  const trialEndAt = session?.trialEndAt;
-  const isInTrial = !!trialEndAt && new Date(trialEndAt) > new Date();
-  const kitsLeft = Math.max(0, FREE_KIT_LIMIT - kitCount);
-  const atLimit = kitCount >= FREE_KIT_LIMIT && !isSubscribed && !isInTrial;
 
   const handleImageUpload = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -68,8 +48,8 @@ export default function Dump() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const hasContent = rawInput.trim() || imageBase64;
-    if (!hasContent || atLimit) return;
-    setInputPayload({ rawInput, sentBy, senderContext, imageBase64 });
+    if (!hasContent) return;
+    setInputPayload({ rawInput, sentBy, senderContext, imageBase64, jobTrackOverride: jobTrack });
     navigate("/loading");
   };
 
@@ -92,49 +72,6 @@ export default function Dump() {
           email, referral ask, and resume to-do list in 30 seconds.
         </p>
       </div>
-
-      {isInTrial && !isSubscribed && (
-        <div className="mb-6 rounded-lg px-4 sm:px-5 py-3 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 border bg-green-50 border-green-200 text-green-800">
-          <div className="flex items-center gap-3">
-            <Gift className="w-5 h-5 shrink-0 text-green-600" />
-            <span className="text-sm font-medium">
-              Free trial active. {formatTrialEnd(trialEndAt)}
-            </span>
-          </div>
-          <span className="text-sm font-semibold">Unlimited kits</span>
-        </div>
-      )}
-
-      {!isSubscribed && !isLoading && !isInTrial && kitCount > 0 && (
-        <div
-          className={`mb-6 rounded-lg px-4 sm:px-5 py-3 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 border ${
-            atLimit
-              ? "bg-destructive/10 border-destructive/30 text-destructive"
-              : "bg-primary/8 border-primary/20 text-foreground"
-          }`}
-        >
-          <div className="flex items-center gap-3">
-            {atLimit ? (
-              <Lock className="w-5 h-5 shrink-0" />
-            ) : (
-              <Zap className="w-5 h-5 shrink-0 text-primary" />
-            )}
-            <span className="text-sm font-medium">
-              {atLimit
-                ? "You've used all 3 free kits."
-                : `${kitsLeft} free kit${kitsLeft === 1 ? "" : "s"} remaining`}
-            </span>
-          </div>
-          <Button
-            size="sm"
-            variant={atLimit ? "destructive" : "outline"}
-            onClick={() => navigate("/paywall")}
-            className="w-full sm:w-auto"
-          >
-            {atLimit ? "Subscribe to continue" : "Go unlimited at ₹49/mo"}
-          </Button>
-        </div>
-      )}
 
       <Card className="shadow-lg border-primary/10">
         <CardHeader className="bg-primary/5 pb-6 border-b border-primary/10">
@@ -160,7 +97,6 @@ export default function Dump() {
                   value={rawInput}
                   onChange={(e) => setRawInput(e.target.value)}
                   required={!imageBase64}
-                  disabled={atLimit}
                 />
               ) : (
                 <div className="relative rounded-lg overflow-hidden border border-border bg-white">
@@ -186,7 +122,6 @@ export default function Dump() {
                     accept="image/*"
                     className="hidden"
                     onChange={handleImageUpload}
-                    disabled={atLimit}
                   />
                   <Button
                     type="button"
@@ -194,7 +129,6 @@ export default function Dump() {
                     size="sm"
                     className="gap-2"
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={atLimit}
                   >
                     <Image className="w-4 h-4" />
                     Or upload a screenshot
@@ -204,6 +138,14 @@ export default function Dump() {
                   </span>
                 </div>
               )}
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-sm font-semibold flex items-center gap-2">
+                <Compass className="w-4 h-4 text-muted-foreground" />
+                What kind of role? (Optional — we'll guess if you skip this)
+              </Label>
+              <JobTrackSelector value={jobTrack} onChange={setJobTrack} />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -221,7 +163,6 @@ export default function Dump() {
                   className="bg-white"
                   value={sentBy}
                   onChange={(e) => setSentBy(e.target.value)}
-                  disabled={atLimit}
                 />
               </div>
               <div className="space-y-2">
@@ -238,7 +179,6 @@ export default function Dump() {
                   className="bg-white"
                   value={senderContext}
                   onChange={(e) => setSenderContext(e.target.value)}
-                  disabled={atLimit}
                 />
               </div>
             </div>
@@ -247,9 +187,9 @@ export default function Dump() {
             <Button
               type="submit"
               className="w-full h-12 text-lg font-serif italic tracking-wide mt-4"
-              disabled={isLoading || (!rawInput.trim() && !imageBase64) || atLimit}
+              disabled={!rawInput.trim() && !imageBase64}
             >
-              {atLimit ? "Subscribe to Generate Kit" : "Generate Kit"}
+              Generate Kit
             </Button>
           </form>
         </CardContent>

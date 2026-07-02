@@ -1,6 +1,8 @@
 # Nudge
 
-A privacy-first job search assistant for people who struggle to act on opportunities. Drop in a job link or screenshot — Nudge generates a personalized cold email, referral ask, and resume checklist in seconds. No account required. Your board lives in your browser.
+A personal job search assistant for people who struggle to act on opportunities. Drop in a job link or screenshot — Nudge generates a personalized cold email, referral ask, and resume checklist in seconds. A daily email nudges you back to whatever needs action today, so nothing quietly dies in a forgotten tab.
+
+This is a single-user tool locked behind a passphrase (`NUDGE_ACCESS_KEY`) — it's not built for signups.
 
 **Live at [nudge.reetbatra.com](https://nudge.reetbatra.com)**
 
@@ -12,8 +14,7 @@ A privacy-first job search assistant for people who struggle to act on opportuni
 2. **Activate** — AI generates a cold outreach email, referral ask, and a targeted resume checklist
 3. **Track** — a Kanban board (New → Outreach → Applied → Done) keeps every opportunity in view
 4. **Today** — one prioritized nudge per day so you always know what to work on next
-
-Progress is tied to a browser cookie — no sign-up, no email, nothing stored against your identity.
+5. **Daily email** — a Vercel Cron job emails today's nudge and any overdue follow-ups every morning, so you don't have to remember to check the board
 
 ## Stack
 
@@ -22,9 +23,9 @@ Progress is tied to a browser cookie — no sign-up, no email, nothing stored ag
 | Frontend | React 19 + Vite 7 + Tailwind CSS v4 |
 | Backend | Express 5 (Node.js 20) |
 | Database | PostgreSQL via [Neon](https://neon.tech) + Drizzle ORM |
-| AI | [Z.ai](https://z.ai) / Anthropic Claude (OpenAI-compatible SDK) |
-| Payments | [DodoPayments](https://dodopayments.com) |
-| Deployment | Vercel (frontend static + API serverless) |
+| AI | Bynara / Anthropic Claude / OpenAI (OpenAI-compatible SDK) |
+| Email | [Resend](https://resend.com) for the daily nudge |
+| Deployment | Vercel (frontend static + API serverless + cron) |
 
 Monorepo managed with pnpm workspaces.
 
@@ -53,11 +54,14 @@ pnpm --filter @workspace/nudge run dev
 | `PORT` | API server port (default `5000`) |
 | `BASE_PATH` | Vite base URL (default `/`) |
 | `DATABASE_URL` | Neon Postgres connection string |
-| `Z_AI_API_KEY` | Z.ai API key for AI generation |
-| `DODO_PRODUCT_ID` | DodoPayments product ID for subscriptions |
+| `BYNARA_API_KEY` / `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` | AI provider key — checked in that order, first one set wins |
+| `NUDGE_ACCESS_KEY` | Passphrase gating the whole app. Unset means anyone with the URL can use it — set this before deploying anywhere public |
+| `RESEND_API_KEY` | [Resend](https://resend.com) API key for the daily nudge email |
+| `NUDGE_NOTIFY_EMAIL` | Where the daily nudge email is sent |
+| `CRON_SECRET` | Shared secret Vercel Cron sends as `Authorization: Bearer` — required for `/api/cron/daily-nudge` to run |
+| `NUDGE_SESSION_ID` | Optional — pins the daily nudge to one browser session's jobs instead of all non-demo jobs |
+| `NUDGE_APP_URL` | Optional — base URL used for links in the daily nudge email (default `https://nudge.reetbatra.com`) |
 | `LOG_LEVEL` | Pino log level (default `info`) |
-
-> Set either `Z_AI_API_KEY` or `ANTHROPIC_API_KEY` — if both are set, Anthropic takes priority.
 
 ## Useful commands
 
@@ -73,7 +77,7 @@ pnpm --filter @workspace/db run push        # Push DB schema changes (dev only)
 /
 ├── api/                    # Vercel serverless entry point
 ├── artifacts/
-│   ├── api-server/         # Express API (jobs, sessions, subscriptions)
+│   ├── api-server/         # Express API (jobs, sessions, daily nudge cron)
 │   └── nudge/              # React frontend
 └── lib/
     ├── api-client-react/   # Auto-generated React Query hooks

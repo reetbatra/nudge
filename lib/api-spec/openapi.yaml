@@ -11,6 +11,7 @@ tags:
   - name: health
   - name: session
   - name: jobs
+  - name: push
   - name: subscription
 
 paths:
@@ -86,6 +87,31 @@ paths:
                 $ref: "#/components/schemas/Job"
         "404":
           description: No jobs need action today
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /jobs/{id}/snooze:
+    post:
+      operationId: snoozeJob
+      tags: [jobs]
+      summary: Defer today's nudge for this job until tomorrow — no status change
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Job snoozed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Job"
+        "404":
+          description: Job not found
           content:
             application/json:
               schema:
@@ -215,12 +241,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Job"
-        "402":
-          description: Kit limit reached
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
 
   /jobs/quick-create:
     post:
@@ -314,24 +334,142 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
-  /subscription:
+  /push/vapid-public-key:
+    get:
+      operationId: getVapidPublicKey
+      tags: [push]
+      summary: Public key the frontend needs to create a push subscription
+      responses:
+        "200":
+          description: VAPID public key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VapidPublicKey"
+        "500":
+          description: Not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /push/subscribe:
     post:
-      operationId: createSubscription
-      tags: [subscription]
-      summary: Activate subscription after Dodo Payments success
+      operationId: subscribePush
+      tags: [push]
+      summary: Save a browser push subscription
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/SubscriptionInput"
+              $ref: "#/components/schemas/PushSubscribeInput"
       responses:
         "200":
-          description: Subscription activated
+          description: Subscription saved
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Session"
+                $ref: "#/components/schemas/PushAck"
+        "400":
+          description: Invalid subscription
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /push/unsubscribe:
+    post:
+      operationId: unsubscribePush
+      tags: [push]
+      summary: Remove a browser push subscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushUnsubscribeInput"
+      responses:
+        "200":
+          description: Subscription removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushAck"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /push/test:
+    post:
+      operationId: sendTestPush
+      tags: [push]
+      summary: Send an immediate test push notification to one subscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushUnsubscribeInput"
+      responses:
+        "200":
+          description: Test notification sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushSentAck"
+        "404":
+          description: Subscription not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "410":
+          description: Subscription expired
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "500":
+          description: Push not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "502":
+          description: Failed to send
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+
+  /subscription/checkout:
+    post:
+      operationId: createCheckoutSession
+      tags: [subscription]
+      summary: Create a Dodo Payments checkout session for the current session
+      responses:
+        "200":
+          description: Checkout session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckoutSession"
+        "500":
+          description: Dodo Payments is not configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "502":
+          description: Dodo Payments did not return a checkout URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 
 components:
   schemas:
@@ -351,21 +489,17 @@ components:
 
     Session:
       type: object
-      required: [sessionId, kitCount, isSubscribed]
+      required: [sessionId, momentumPoints, isSubscribed]
       properties:
         sessionId:
           type: string
-        kitCount:
-          type: integer
-        isSubscribed:
-          type: boolean
-        trialEndAt:
-          type: ["string", "null"]
-          format: date-time
-        dodoSubscriptionId:
-          type: ["string", "null"]
         userEmail:
           type: ["string", "null"]
+        momentumPoints:
+          type: integer
+          description: Cumulative points from dumps/outreach/applications — never decreases
+        isSubscribed:
+          type: boolean
 
     Job:
       type: object
@@ -422,8 +556,12 @@ components:
           type: ["string", "null"]
         isDemo:
           type: boolean
-        isPublic:
-          type: boolean
+        jobTrack:
+          type: string
+          enum: [devrel, fde, product, other]
+        snoozedUntil:
+          type: ["string", "null"]
+          format: date-time
 
     UrlFetchInput:
       type: object
@@ -482,6 +620,9 @@ components:
         sourcePlatform:
           type: string
           enum: [linkedin, twitter, job_site, text]
+        jobTrack:
+          type: string
+          enum: [devrel, fde, product, other]
 
     KitInput:
       type: object
@@ -511,8 +652,6 @@ components:
         referralStatus:
           type: ["string", "null"]
           enum: [requested, submitted, no_response, null]
-        isPublic:
-          type: boolean
 
     PassJobInput:
       type: object
@@ -574,6 +713,60 @@ components:
           type: ["string", "null"]
         referralAsk:
           type: ["string", "null"]
+        jobTrack:
+          type: string
+          enum: [devrel, fde, product, other]
+
+    VapidPublicKey:
+      type: object
+      required: [publicKey]
+      properties:
+        publicKey:
+          type: string
+
+    PushKeys:
+      type: object
+      required: [p256dh, auth]
+      properties:
+        p256dh:
+          type: string
+        auth:
+          type: string
+
+    PushSubscribeInput:
+      type: object
+      required: [subscription]
+      properties:
+        subscription:
+          type: object
+          required: [endpoint, keys]
+          properties:
+            endpoint:
+              type: string
+            keys:
+              $ref: "#/components/schemas/PushKeys"
+
+    PushUnsubscribeInput:
+      type: object
+      required: [endpoint]
+      properties:
+        endpoint:
+          type: string
+
+    PushAck:
+      type: object
+      properties:
+        subscribed:
+          type: boolean
+        unsubscribed:
+          type: boolean
+
+    PushSentAck:
+      type: object
+      required: [sent]
+      properties:
+        sent:
+          type: boolean
 
     SessionPatchInput:
       type: object
@@ -581,9 +774,9 @@ components:
         userEmail:
           type: string
 
-    SubscriptionInput:
+    CheckoutSession:
       type: object
-      required: [subscriptionId]
+      required: [checkoutUrl]
       properties:
-        subscriptionId:
+        checkoutUrl:
           type: string

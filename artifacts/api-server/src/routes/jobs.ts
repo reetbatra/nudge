@@ -3,13 +3,64 @@ import { randomUUID } from "crypto";
 import OpenAI from "openai";
 import { db } from "@workspace/db";
 import { jobsTable, sessionsTable } from "@workspace/db/schema";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, isNull, lte, or } from "drizzle-orm";
 import { getOrCreateSession } from "./session";
 
 const router: IRouter = Router();
 
-const FREE_KIT_LIMIT = 3;
 const DEMO_SESSION_ID = "demo-session-nudge-001";
+
+const JOB_TRACKS = ["devrel", "fde", "product", "other"] as const;
+type JobTrack = (typeof JOB_TRACKS)[number];
+
+function normalizeTrack(value: unknown): JobTrack {
+  return (JOB_TRACKS as readonly string[]).includes(value as string) ? (value as JobTrack) : "other";
+}
+
+// Momentum points: cumulative only, never reset or deducted. Streaks punish
+// gaps and create a shame spiral for ADHD users — a number that only ever
+// goes up keeps the reward loop purely positive.
+const MOMENTUM_POINTS = {
+  kitGenerated: 1,
+  movedToOutreach: 3,
+  movedToApplied: 5,
+  referralAdvanced: 2,
+} as const;
+
+async function awardPoints(sessionId: string, points: number): Promise<void> {
+  if (points <= 0) return;
+  await db
+    .update(sessionsTable)
+    .set({ momentumPoints: sql`${sessionsTable.momentumPoints} + ${points}`, updatedAt: new Date() })
+    .where(eq(sessionsTable.id, sessionId));
+}
+
+// Track-specific guidance folded into the cold outreach / resume prompts so
+// the same "apply" action reads right whether it's a DevRel, FDE, or PM role.
+const TRACK_GUIDANCE: Record<JobTrack, { outreach: string; resume: string }> = {
+  devrel: {
+    outreach:
+      "This is a Developer Relations / Advocacy role. Emphasize genuine enthusiasm for developer experience, community-building, technical content (docs, tutorials, talks), and bridging engineering with external developers. Sound like someone who has actually used and loved developer tools, not a generic applicant.",
+    resume:
+      "Prioritize: technical content written (docs, blog posts, tutorials), talks or workshops given, open-source or community contributions, developer support/community metrics, and any bridge-between-eng-and-users experience.",
+  },
+  fde: {
+    outreach:
+      "This is a Forward Deployed Engineer role. Emphasize comfort being embedded directly with customers, translating messy real-world requirements into shipped solutions fast, cross-functional technical breadth, and an ownership mentality under ambiguity. Sound hands-on and outcome-obsessed, not process-heavy.",
+    resume:
+      "Prioritize: customer-facing technical delivery, rapid prototyping under real constraints, cross-stack versatility (not a single narrow specialty), and concrete customer outcomes with numbers where possible.",
+  },
+  product: {
+    outreach:
+      "This is a Product role. Emphasize user research rigor, metrics-driven prioritization, and cross-functional leadership across engineering/design/go-to-market. Sound like someone who can articulate both the 'why' and the measurable impact of what they shipped.",
+    resume:
+      "Prioritize: shipped features with measurable impact (numbers, %, user outcomes), user research conducted, roadmap ownership, and stakeholder alignment across teams.",
+  },
+  other: {
+    outreach: "",
+    resume: "",
+  },
+};
 
 function getAIClient(): { client: OpenAI; model: string } {
   const bynaraKey = process.env["BYNARA_API_KEY"];
@@ -96,7 +147,8 @@ function jobRow(job: typeof jobsTable.$inferSelect) {
     archiveReason: job.archiveReason,
     archiveNote: job.archiveNote,
     isDemo: job.isDemo,
-    isPublic: job.isPublic,
+    jobTrack: job.jobTrack,
+    snoozedUntil: job.snoozedUntil,
   };
 }
 
@@ -111,6 +163,7 @@ async function parseJobContent(
   actionType: string;
   contactPerson: string | null;
   sourcePlatform: string;
+  jobTrack: JobTrack;
 }> {
   const parsePrompt = `You are a job opportunity parser. Extract structured information from the following content.
 
@@ -126,7 +179,8 @@ Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks
   "role": "job title (string)",
   "actionType": "apply" or "connect" or "refer",
   "contactPerson": "name if explicitly mentioned, otherwise null",
-  "sourcePlatform": "linkedin" or "twitter" or "job_site" or "text"
+  "sourcePlatform": "linkedin" or "twitter" or "job_site" or "text",
+  "jobTrack": "devrel" (developer relations/advocacy) or "fde" (forward deployed engineer/solutions engineer) or "product" (product management) or "other"
 }`;
 
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -154,6 +208,7 @@ Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks
         )
           ? parsed.sourcePlatform
           : "text",
+        jobTrack: normalizeTrack(parsed.jobTrack),
       };
     } catch {
       if (attempt === 1) {
@@ -172,6 +227,7 @@ Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks
                 actionType: "apply",
                 contactPerson: null,
                 sourcePlatform: "job_site",
+                jobTrack: "other",
               };
             }
           } catch {
@@ -184,6 +240,7 @@ Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks
           actionType: "apply",
           contactPerson: null,
           sourcePlatform: "text",
+          jobTrack: "other",
         };
       }
     }
@@ -194,6 +251,7 @@ Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks
     actionType: "apply",
     contactPerson: null,
     sourcePlatform: "text",
+    jobTrack: "other",
   };
 }
 
@@ -227,7 +285,8 @@ Respond with ONLY a valid JSON object (no markdown, no explanation, no backticks
       "role": "job title (string, required)",
       "actionType": "apply" or "connect" or "refer",
       "contactPerson": "name if explicitly mentioned, otherwise null",
-      "sourcePlatform": "linkedin" or "twitter" or "job_site" or "text"
+      "sourcePlatform": "linkedin" or "twitter" or "job_site" or "text",
+      "jobTrack": "devrel" (developer relations/advocacy) or "fde" (forward deployed engineer/solutions engineer) or "product" (product management) or "other"
     }
   ]
 }
@@ -276,6 +335,7 @@ Important:
                 )
                   ? parsed.sourcePlatform
                   : "text",
+                jobTrack: normalizeTrack(parsed.jobTrack),
               }]
             });
             return;
@@ -297,6 +357,7 @@ Important:
             )
               ? j.sourcePlatform
               : "text",
+            jobTrack: normalizeTrack(j.jobTrack),
           }));
 
         if (validJobs.length === 0) {
@@ -383,7 +444,7 @@ router.post("/jobs/parse", async (req: Request, res: Response) => {
 router.post("/jobs/quick-create", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
-    const { company, role, actionType, status, contactPerson, sentBy, coldOutreach, referralAsk } = req.body as {
+    const { company, role, actionType, status, contactPerson, sentBy, coldOutreach, referralAsk, jobTrack } = req.body as {
       company: string;
       role: string;
       actionType?: string;
@@ -392,6 +453,7 @@ router.post("/jobs/quick-create", async (req: Request, res: Response) => {
       sentBy?: string | null;
       coldOutreach?: string | null;
       referralAsk?: string | null;
+      jobTrack?: string;
     };
 
     if (!company?.trim() || !role?.trim()) {
@@ -418,7 +480,7 @@ router.post("/jobs/quick-create", async (req: Request, res: Response) => {
         resumeTodo: "",
         followUpDate,
         isDemo: false,
-        isPublic: false,
+        jobTrack: normalizeTrack(jobTrack),
       })
       .returning();
 
@@ -510,14 +572,6 @@ router.post("/jobs/generate", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
 
-    const isInTrial = !!session.trialEndAt && new Date(session.trialEndAt) > new Date();
-    const canGenerate = isInTrial || session.isSubscribed || session.kitCount < FREE_KIT_LIMIT;
-
-    if (!canGenerate) {
-      res.status(402).json({ error: "Kit limit reached. Subscribe to continue." });
-      return;
-    }
-
     const { rawInput, sentBy, senderContext, parsed: preParsed } = req.body as {
       rawInput: string;
       sentBy?: string;
@@ -528,6 +582,7 @@ router.post("/jobs/generate", async (req: Request, res: Response) => {
         actionType: string;
         contactPerson: string | null;
         sourcePlatform: string;
+        jobTrack?: string;
       };
     };
 
@@ -559,15 +614,19 @@ router.post("/jobs/generate", async (req: Request, res: Response) => {
       actionType: string;
       contactPerson: string | null;
       sourcePlatform: string;
+      jobTrack: JobTrack;
     };
 
     try {
-      parsed = preParsed ?? (await parseJobContent(ai, rawInput, sentBy, senderContext));
+      const base = preParsed ?? (await parseJobContent(ai, rawInput, sentBy, senderContext));
+      parsed = { ...base, jobTrack: normalizeTrack(base.jobTrack) };
     } catch (err) {
       sendEvent({ error: classifyAIError(err) });
       res.end();
       return;
     }
+
+    const trackGuidance = TRACK_GUIDANCE[parsed.jobTrack];
 
     const generatePrompt = `You are helping an ADHD job seeker activate a job opportunity. Write a warm, personalized outreach kit.
 
@@ -576,7 +635,7 @@ Action type: ${parsed.actionType}
 Forwarded by: ${sentBy || "a friend"}
 Their note: ${senderContext || "they thought you'd be a good fit"}
 ${parsed.contactPerson ? `Contact person: ${parsed.contactPerson}` : ""}
-
+${trackGuidance.outreach ? `\n${trackGuidance.outreach}\n` : ""}
 Write a cold outreach email (3-4 short paragraphs, no fluff, genuine and specific).
 Be direct and warm. Reference ${sentBy ? sentBy : "the referral"}.
 Start writing the email immediately with "Subject:".`;
@@ -607,7 +666,7 @@ Start writing the email immediately with "Subject:".`;
     let resumeTodo = "• Update your resume to highlight relevant experience";
     try {
       const resumeTodoPrompt = `Given this job: ${parsed.role} at ${parsed.company}
-Write a concise resume todo list (3-4 bullet points starting with •, what to update/highlight). Be specific. Return only the bullet points, no intro text.`;
+${trackGuidance.resume ? `${trackGuidance.resume}\n` : ""}Write a concise resume todo list (3-4 bullet points starting with •, what to update/highlight). Be specific. Return only the bullet points, no intro text.`;
 
       const resumeResponse = await ai.client.chat.completions.create({
         model: ai.model,
@@ -634,11 +693,6 @@ Write a concise resume todo list (3-4 bullet points starting with •, what to u
 
     const jobId = randomUUID();
 
-    await db
-      .update(sessionsTable)
-      .set({ kitCount: session.kitCount + 1, updatedAt: new Date() })
-      .where(eq(sessionsTable.id, session.id));
-
     const [job] = await db
       .insert(jobsTable)
       .values({
@@ -658,8 +712,11 @@ Write a concise resume todo list (3-4 bullet points starting with •, what to u
         followUpDate,
         status: "new",
         isDemo: false,
+        jobTrack: parsed.jobTrack,
       })
       .returning();
+
+    await awardPoints(session.id, MOMENTUM_POINTS.kitGenerated);
 
     sendEvent({ job: jobRow(job) });
     res.write("data: [DONE]\n\n");
@@ -744,6 +801,7 @@ router.get("/jobs/todays-nudge", async (req: Request, res: Response) => {
           eq(jobsTable.sessionId, session.id),
           eq(jobsTable.isArchived, false),
           eq(jobsTable.status, "new"),
+          or(isNull(jobsTable.snoozedUntil), lte(jobsTable.snoozedUntil, new Date())),
         ),
       )
       .orderBy(jobsTable.createdAt);
@@ -764,6 +822,41 @@ router.get("/jobs/todays-nudge", async (req: Request, res: Response) => {
     res.json(jobRow(prioritized[0]));
   } catch {
     res.status(500).json({ error: "Failed to get today's nudge" });
+  }
+});
+
+// "Not today" — defers today's featured job without forcing a decision on
+// its fate (no status change, no guilt). It just stops surfacing as Today's
+// nudge / in the daily push until tomorrow.
+router.post("/jobs/:id/snooze", async (req: Request, res: Response) => {
+  try {
+    const session = await getOrCreateSession(req, res);
+    const id = String(req.params["id"]);
+
+    const existing = await db
+      .select()
+      .from(jobsTable)
+      .where(and(eq(jobsTable.id, id), eq(jobsTable.sessionId, session.id)))
+      .limit(1);
+
+    if (existing.length === 0) {
+      res.status(404).json({ error: "Job not found" });
+      return;
+    }
+
+    const snoozedUntil = new Date();
+    snoozedUntil.setDate(snoozedUntil.getDate() + 1);
+    snoozedUntil.setHours(0, 0, 0, 0);
+
+    const [updated] = await db
+      .update(jobsTable)
+      .set({ snoozedUntil })
+      .where(and(eq(jobsTable.id, id), eq(jobsTable.sessionId, session.id)))
+      .returning();
+
+    res.json(jobRow(updated));
+  } catch {
+    res.status(500).json({ error: "Failed to snooze job" });
   }
 });
 
@@ -839,13 +932,12 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
   try {
     const session = await getOrCreateSession(req, res);
     const id = String(req.params["id"]);
-    const { status, company, role, resumeTodo, referralStatus, isPublic } = req.body as {
+    const { status, company, role, resumeTodo, referralStatus } = req.body as {
       status?: string;
       company?: string;
       role?: string;
       resumeTodo?: string;
       referralStatus?: string;
-      isPublic?: boolean;
     };
 
     const existing = await db
@@ -859,13 +951,12 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
       return;
     }
 
-    const updates: Partial<{ status: string; company: string; role: string; resumeTodo: string; referralStatus: string; isPublic: boolean }> = {};
+    const updates: Partial<{ status: string; company: string; role: string; resumeTodo: string; referralStatus: string }> = {};
     if (status) updates.status = status;
     if (company) updates.company = company;
     if (role) updates.role = role;
     if (resumeTodo !== undefined) updates.resumeTodo = resumeTodo;
     if (referralStatus !== undefined) updates.referralStatus = referralStatus;
-    if (typeof isPublic === "boolean") updates.isPublic = isPublic;
 
     const [updated] = await db
       .update(jobsTable)
@@ -873,31 +964,22 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
       .where(and(eq(jobsTable.id, id), eq(jobsTable.sessionId, session.id)))
       .returning();
 
+    const prevStatus = existing[0].status;
+    let points = 0;
+    if (status && status !== prevStatus) {
+      if (status === "outreach") points += MOMENTUM_POINTS.movedToOutreach;
+      if (status === "applied") points += MOMENTUM_POINTS.movedToApplied;
+    }
+    if (referralStatus !== undefined && referralStatus !== existing[0].referralStatus) {
+      points += MOMENTUM_POINTS.referralAdvanced;
+    }
+    await awardPoints(session.id, points);
+
     res.json(jobRow(updated));
   } catch {
     res.status(500).json({ error: "Failed to update job" });
   }
 });
 
-router.get("/share/kit/:id", async (req: Request, res: Response) => {
-  try {
-    const id = String(req.params["id"]);
-
-    const rows = await db
-      .select()
-      .from(jobsTable)
-      .where(and(eq(jobsTable.id, id), eq(jobsTable.isPublic, true)))
-      .limit(1);
-
-    if (rows.length === 0) {
-      res.status(404).json({ error: "Kit not found or not shared" });
-      return;
-    }
-
-    res.json(jobRow(rows[0]));
-  } catch {
-    res.status(500).json({ error: "Failed to get shared kit" });
-  }
-});
 
 export default router;

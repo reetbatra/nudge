@@ -8,12 +8,9 @@
 
 export interface Session {
   sessionId: string;
-  kitCount: number;
-  isSubscribed: boolean;
-  /** @nullable */
-  trialEndAt?: Date | null;
-  /** @nullable */
-  dodoSubscriptionId?: string | null;
   /** @nullable */
   userEmail?: string | null;
+  /** Cumulative points from dumps/outreach/applications — never decreases */
+  momentumPoints: number;
+  isSubscribed: boolean;
 }

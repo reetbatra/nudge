@@ -7,6 +7,7 @@ import {
   useQuickCreateJob,
   getListJobsQueryKey,
   getGetBoardStatsQueryKey,
+  getGetSessionQueryKey,
   JobStatus,
   Job,
   JobUpdate,
@@ -37,6 +38,7 @@ import {
   AlertCircle,
   Clock,
 } from "lucide-react";
+import { JobTrackBadge } from "@/components/JobTrack";
 
 function getFollowUpStatus(followUpDate: string | null | undefined): "overdue" | "soon" | null {
   if (!followUpDate) return null;
@@ -106,6 +108,7 @@ export default function Board() {
           queryClient.invalidateQueries({
             queryKey: getGetBoardStatsQueryKey(),
           });
+          queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
         },
         onError: () => {
           queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
@@ -123,6 +126,7 @@ export default function Board() {
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
           toast({ title: `Referral: ${REFERRAL_LABELS[next]}` });
         },
       }
@@ -285,9 +289,12 @@ export default function Board() {
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="p-4 pt-0">
-                      <div className="flex items-center text-sm text-muted-foreground mb-3">
-                        <Building2 className="w-3.5 h-3.5 mr-1.5" />
-                        {job.company}
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <div className="flex items-center text-sm text-muted-foreground">
+                          <Building2 className="w-3.5 h-3.5 mr-1.5 shrink-0" />
+                          {job.company}
+                        </div>
+                        <JobTrackBadge track={job.jobTrack} />
                       </div>
                       {followUpStatus && (
                         <div

@@ -3,6 +3,7 @@ import type { KitInput } from '@workspace/api-client-react';
 
 export interface ExtendedKitInput extends KitInput {
   imageBase64?: string;
+  jobTrackOverride?: string;
 }
 
 interface KitContextType {
