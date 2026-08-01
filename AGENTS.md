@@ -41,12 +41,22 @@ want this."
   state without mutating it; `POST /session/acknowledge-visit` is the one place that
   advances the timestamp, fired once per app load from `App.tsx`. Don't fold a write back
   into a read that has more than one caller.
+- **No AI-generated outreach emails, referral asks, or resume content.** Nudge used to
+  auto-write a cold-outreach email and a resume to-do list per job (`coldOutreach`,
+  `resumeTodo`, `referralAsk` — removed 2026-08-01). That framing assumed jobs arrived
+  forwarded by a friend; it doesn't fit self-sourced job-hunting, and generated content
+  the user didn't ask for. The app is a tracker, not a writer: each job has three
+  independent steps — `referralDone`, `resumeDone`, `appliedAt` — the user marks done
+  themselves. AI is used only for `POST /jobs/create` parsing (extracting company/role/
+  track from a pasted link or text), never for writing content on the user's behalf.
+  Don't re-add generated-content fields without being asked.
 
 ## Architecture pointers
 
-See `README.md` for stack, local dev, and env vars. Full flow: Dump → Loading (AI
-generation) → Kit → Board (Kanban) / Today (single daily nudge) → push notification
-brings the user back the next day.
+See `README.md` for stack, local dev, and env vars. Full flow: Dump → Loading (AI parses
+company/role/track) → JobDetail (`/job/:id`, 3-step referral/resume/apply checklist) →
+Board (Kanban by step completion) / Today (single daily nudge on the next incomplete
+step) → push notification brings the user back the next day.
 
 ## Tooling
 

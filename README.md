@@ -1,6 +1,6 @@
 # Nudge
 
-A personal job search assistant for people who struggle to act on opportunities. Drop in a job link or screenshot — Nudge generates a personalized cold email, referral ask, and resume checklist in seconds. A daily push notification nudges you back to whatever needs action today, so nothing quietly dies in a forgotten tab.
+A personal job-application tracker for people who struggle to act on opportunities. Drop in a job link or screenshot and Nudge tracks it through three steps — get a referral, tailor your resume, apply — so you always know what's left to do and what's still pending. A daily push notification nudges you back to whatever needs action today, so nothing quietly dies in a forgotten tab.
 
 This is a single-user tool locked behind a passphrase (`NUDGE_ACCESS_KEY`) — it's not built for signups.
 
@@ -10,9 +10,9 @@ This is a single-user tool locked behind a passphrase (`NUDGE_ACCESS_KEY`) — i
 
 ## What it does
 
-1. **Dump** — paste a job URL, WhatsApp screenshot, or raw text from anyone who forwarded you a role
-2. **Activate** — AI generates a cold outreach email, referral ask, and a targeted resume checklist
-3. **Track** — a Kanban board (New → Outreach → Applied → Done) keeps every opportunity in view
+1. **Add** — paste a job URL, screenshot, or raw text; AI pulls out the company, role, and track
+2. **Work the pipeline** — three independent steps per job: get a referral, tailor your resume, apply
+3. **Track** — a Kanban board (To Apply → In Progress → Applied) keeps every opportunity in view
 4. **Today** — one prioritized nudge per day so you always know what to work on next
 5. **Daily nudge** — a Vercel Cron job sends a push notification with today's nudge and any overdue follow-ups every morning, so you don't have to remember to check the board
 
