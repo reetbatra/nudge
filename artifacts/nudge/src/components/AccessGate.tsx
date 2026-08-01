@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Lock } from "lucide-react";
+import { Lock, Eye, EyeOff } from "lucide-react";
 
 type Status = "checking" | "locked" | "unlocked" | "error";
 
@@ -13,6 +13,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
   const [key, setKey] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [showKey, setShowKey] = useState(false);
 
   useEffect(() => {
     fetch(`${baseUrl}api/session`)
@@ -62,13 +63,25 @@ export function AccessGate({ children }: { children: ReactNode }) {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-3">
-            <Input
-              type="password"
-              placeholder="Access key"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              autoFocus
-            />
+            <div className="relative">
+              <Input
+                type={showKey ? "text" : "password"}
+                placeholder="Access key"
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+                autoFocus
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowKey((v) => !v)}
+                className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
+                tabIndex={-1}
+                aria-label={showKey ? "Hide access key" : "Show access key"}
+              >
+                {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full" disabled={submitting || !key.trim()}>
               Unlock
