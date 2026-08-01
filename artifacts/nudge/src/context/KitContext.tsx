@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState } from 'react';
-import type { KitInput } from '@workspace/api-client-react';
+import type { CreateJobInput } from '@workspace/api-client-react';
 
-export interface ExtendedKitInput extends KitInput {
+export interface ExtendedKitInput extends CreateJobInput {
   imageBase64?: string;
   jobTrackOverride?: string;
 }

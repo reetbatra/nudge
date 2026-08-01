@@ -12,5 +12,9 @@ export interface Session {
   userEmail?: string | null;
   /** Cumulative points from dumps/outreach/applications — never decreases */
   momentumPoints: number;
-  isSubscribed: boolean;
+  /**
+     * Days since the previous time /session was fetched, computed before this call updates it. Null on first-ever visit.
+     * @nullable
+     */
+  daysSinceLastVisit?: number | null;
 }

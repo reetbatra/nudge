@@ -5,13 +5,14 @@ import {
   usePassJob,
   useUpdateJob,
   useSnoozeJob,
+  useGetSession,
   getGetTodaysNudgeQueryKey,
   getListJobsQueryKey,
   getGetBoardStatsQueryKey,
   getGetJobQueryKey,
   getGetSessionQueryKey,
 } from "@workspace/api-client-react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,27 +20,32 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import {
   Briefcase,
-  ArrowRight,
   CheckCheck,
   X,
-  Copy,
-  Mail,
   Users,
   FileText,
-  Clock,
-  Sparkles,
-  Zap,
+  Send,
+  ExternalLink,
   Plus,
   Moon,
+  CheckCircle2,
+  Circle,
+  ArrowUpRight,
 } from "lucide-react";
-import { format } from "date-fns";
 import { JobTrackBadge } from "@/components/JobTrack";
 import { AffirmationBanner } from "@/components/AffirmationBanner";
+import { WelcomeBackBanner } from "@/components/WelcomeBackBanner";
 
-const actionLabel: Record<string, string> = {
-  apply: "Apply",
-  connect: "Connect",
-  refer: "Refer",
+// A gap this size is worth acknowledging without being naggy about shorter
+// day-to-day absences — see CLAUDE.md guardrail on no-guilt copy.
+const WELCOME_BACK_THRESHOLD_DAYS = 3;
+
+type StepId = "referral" | "resume" | "apply";
+
+const STEP_META: Record<StepId, { label: string; icon: typeof Users; color: string }> = {
+  referral: { label: "Get a Referral", icon: Users, color: "text-blue-600" },
+  resume: { label: "Tailor Resume", icon: FileText, color: "text-purple-600" },
+  apply: { label: "Apply", icon: Send, color: "text-green-600" },
 };
 
 export default function Today() {
@@ -56,6 +62,11 @@ export default function Today() {
       retry: false,
     },
   });
+  const { data: session } = useGetSession();
+
+  const daysSinceLastVisit = session?.daysSinceLastVisit;
+  const showWelcomeBack =
+    daysSinceLastVisit != null && daysSinceLastVisit >= WELCOME_BACK_THRESHOLD_DAYS;
 
   const updateJob = useUpdateJob();
   const passJob = usePassJob();
@@ -67,10 +78,7 @@ export default function Today() {
   if (isLoading) {
     return (
       <div className="flex min-h-[60dvh] items-center justify-center text-muted-foreground">
-        <div className="flex items-center gap-2">
-          <Zap className="w-5 h-5 animate-pulse text-primary" />
-          Finding your today's nudge...
-        </div>
+        Finding your today's nudge...
       </div>
     );
   }
@@ -80,6 +88,11 @@ export default function Today() {
       <div className="flex min-h-[60dvh] items-center justify-center">
         <Card className="w-full max-w-md mx-4 text-center shadow-lg border-primary/10">
           <CardContent className="pt-8 pb-8">
+            {showWelcomeBack && (
+              <div className="mb-4 text-left">
+                <WelcomeBackBanner days={daysSinceLastVisit as number} />
+              </div>
+            )}
             <div className="text-5xl mb-4">🎉</div>
             <h2 className="text-xl font-serif font-bold text-foreground mb-2">
               All caught up!
@@ -88,18 +101,12 @@ export default function Today() {
               No jobs need action today. Keep the momentum going — add a new opportunity to stay in the game.
             </p>
             <div className="flex flex-col gap-3">
-              <Button
-                onClick={() => navigate("/")}
-                className="gap-2"
-              >
+              <Button onClick={() => navigate("/dump")} className="gap-2">
                 <Plus className="w-4 h-4" />
-                Dump a new job
+                Add a job
               </Button>
-              <Button
-                variant="outline"
-                onClick={() => navigate("/board")}
-              >
-                View Board
+              <Button variant="outline" onClick={() => navigate("/board")}>
+                View Pipeline
               </Button>
             </div>
           </CardContent>
@@ -108,84 +115,57 @@ export default function Today() {
     );
   }
 
-  const handleMarkApplied = () => {
-    updateJob.mutate(
-      { id: job.id, data: { status: "applied" } },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({
-            queryKey: getGetTodaysNudgeQueryKey(),
-          });
-          queryClient.invalidateQueries({
-            queryKey: getListJobsQueryKey(),
-          });
-          queryClient.invalidateQueries({
-            queryKey: getGetBoardStatsQueryKey(),
-          });
-          queryClient.invalidateQueries({
-            queryKey: getGetSessionQueryKey(),
-          });
-          toast({
-            title: "Marked as Applied",
-            description: "Great work! Onto the next one.",
-          });
-        },
-      }
-    );
+  const nextStep: StepId = !job.referralDone ? "referral" : !job.resumeDone ? "resume" : "apply";
+  const meta = STEP_META[nextStep];
+  const StepIcon = meta.icon;
+
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: getGetTodaysNudgeQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetBoardStatsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(job.id) });
+    queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
   };
 
-  const handleSaveForLater = () => {
+  const handleCompleteStep = () => {
+    const data =
+      nextStep === "referral"
+        ? { referralDone: true }
+        : nextStep === "resume"
+        ? { resumeDone: true }
+        : { applied: true };
+
     updateJob.mutate(
-      { id: job.id, data: { status: "in_progress" } },
+      { id: job.id, data },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({
-            queryKey: getGetTodaysNudgeQueryKey(),
+          invalidateAll();
+          toast({
+            title: nextStep === "apply" ? "Marked as Applied" : "Nice — one step closer",
+            description: nextStep === "apply" ? "Great work! Onto the next one." : undefined,
           });
-          queryClient.invalidateQueries({
-            queryKey: getListJobsQueryKey(),
-          });
-          queryClient.invalidateQueries({
-            queryKey: getGetBoardStatsQueryKey(),
-          });
-          toast({ title: "Saved for later" });
         },
       }
     );
   };
 
   const handlePass = () => {
-    const friendName = job.sentBy || "there";
-    const defaultMessage =
-      passMessage ||
-      `Hey ${friendName}, thanks so much for sending this my way! I took a close look and while it's a solid opportunity, it's not quite the right fit for what I'm targeting right now. Really appreciate you keeping me in mind — means a lot!`;
+    const friendName = job.sentBy || undefined;
+    const defaultMessage = passMessage || undefined;
 
     passJob.mutate(
-      { id: job.id, data: { sentBy: friendName, message: defaultMessage } },
+      { id: job.id, data: { sentBy: friendName || "", message: defaultMessage } },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({
-            queryKey: getGetTodaysNudgeQueryKey(),
-          });
-          queryClient.invalidateQueries({
-            queryKey: getListJobsQueryKey(),
-          });
-          queryClient.invalidateQueries({
-            queryKey: getGetBoardStatsQueryKey(),
-          });
+          invalidateAll();
           toast({
             title: "Passed on this one",
-            description: "Decline message ready to copy. No guilt needed.",
+            description: "No guilt needed.",
           });
           setShowPass(false);
         },
       }
     );
-  };
-
-  const handleCopy = (text: string, type: string) => {
-    navigator.clipboard.writeText(text);
-    toast({ title: `${type} copied to clipboard` });
   };
 
   const handleSnooze = () => {
@@ -205,8 +185,12 @@ export default function Today() {
   };
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-8">
-      <AffirmationBanner />
+    <div className="container mx-auto max-w-2xl px-4 py-8">
+      {showWelcomeBack ? (
+        <WelcomeBackBanner days={daysSinceLastVisit as number} />
+      ) : (
+        <AffirmationBanner />
+      )}
 
       {/* Page header */}
       <div className="mb-4 sm:mb-6 text-center">
@@ -229,19 +213,10 @@ export default function Today() {
         <CardHeader className="pb-4">
           <div className="flex items-start justify-between gap-4">
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-2">
-                <Badge
-                  variant="outline"
-                  className="uppercase tracking-wider text-xs bg-primary/5 text-primary border-primary/20"
-                >
-                  {actionLabel[job.actionType] ?? job.actionType}
-                </Badge>
+              <div className="flex items-center gap-2 mb-2 flex-wrap">
                 <JobTrackBadge track={job.jobTrack} />
                 {job.sentBy && (
-                  <Badge
-                    variant="outline"
-                    className="text-xs border-blue-200 text-blue-700 bg-blue-50"
-                  >
+                  <Badge variant="outline" className="text-xs border-blue-200 text-blue-700 bg-blue-50">
                     From {job.sentBy}
                   </Badge>
                 )}
@@ -252,7 +227,6 @@ export default function Today() {
               <div className="flex items-center text-muted-foreground mt-1">
                 <Briefcase className="w-4 h-4 mr-1.5" />
                 {job.company}
-                {job.contactPerson ? ` · ${job.contactPerson}` : ""}
               </div>
             </div>
           </div>
@@ -263,94 +237,78 @@ export default function Today() {
           )}
         </CardHeader>
 
-        <CardContent className="space-y-6">
-          {/* Cold Outreach */}
-          <div className="rounded-lg border border-border bg-muted/20 p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-sm flex items-center gap-2">
-                <Mail className="w-4 h-4 text-primary" />
-                Cold Outreach
-              </h3>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => handleCopy(job.coldOutreach, "Cold outreach")}
-              >
-                <Copy className="w-4 h-4 mr-1.5" /> Copy
-              </Button>
-            </div>
-            <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap font-sans">
-              {job.coldOutreach}
-            </p>
+        <CardContent className="space-y-5">
+          {/* Progress dots */}
+          <div className="flex items-center gap-4 text-xs">
+            {(Object.keys(STEP_META) as StepId[]).map((s) => {
+              const done = s === "referral" ? job.referralDone : s === "resume" ? job.resumeDone : job.appliedAt != null;
+              return (
+                <span key={s} className={`flex items-center gap-1.5 ${done ? "text-primary" : "text-muted-foreground"}`}>
+                  {done ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}
+                  {STEP_META[s].label}
+                </span>
+              );
+            })}
           </div>
 
-          {/* Referral Ask */}
-          {job.referralAsk && (
-            <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-4">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-sm flex items-center gap-2">
-                  <Users className="w-4 h-4 text-blue-600" />
-                  Referral Ask
-                </h3>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    handleCopy(job.referralAsk!, "Referral ask")
-                  }
-                >
-                  <Copy className="w-4 h-4 mr-1.5" /> Copy
-                </Button>
-              </div>
-              <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap font-sans">
-                {job.referralAsk}
+          {/* Next step focus */}
+          <div className="rounded-lg border-2 border-primary/20 bg-primary/5 p-5">
+            <div className="flex items-center gap-2 mb-3">
+              <StepIcon className={`w-5 h-5 ${meta.color}`} />
+              <h3 className="font-semibold text-foreground">Next: {meta.label}</h3>
+            </div>
+
+            {nextStep === "referral" && (
+              <p className="text-sm text-muted-foreground mb-4">
+                {job.contactPerson
+                  ? `Reach out to ${job.contactPerson} and ask for a referral.`
+                  : "Find someone at this company and ask for a referral."}
               </p>
-            </div>
-          )}
+            )}
+            {nextStep === "resume" && (
+              <p className="text-sm text-muted-foreground mb-4">
+                Tailor your resume for this role, then mark it done.
+              </p>
+            )}
+            {nextStep === "apply" && (
+              <div className="mb-4">
+                {job.jobUrl ? (
+                  <a
+                    href={job.jobUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline font-medium"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    Open the application page
+                  </a>
+                ) : (
+                  <p className="text-sm text-muted-foreground">Submit the application, then mark it done.</p>
+                )}
+              </div>
+            )}
 
-          {/* Resume To-Do */}
-          <div className="rounded-lg border border-purple-200 bg-purple-50/50 p-4">
-            <h3 className="font-semibold text-sm flex items-center gap-2 mb-3">
-              <FileText className="w-4 h-4 text-purple-600" />
-              Resume To-Do
-            </h3>
-            <p className="text-sm text-foreground/90 leading-relaxed whitespace-pre-wrap font-sans">
-              {job.resumeTodo}
-            </p>
+            <Button
+              onClick={handleCompleteStep}
+              disabled={updateJob.isPending}
+              className="gap-2 w-full sm:w-auto"
+            >
+              <CheckCheck className="w-4 h-4" />
+              {nextStep === "referral" ? "Mark Referral Done" : nextStep === "resume" ? "Mark Resume Ready" : "Mark as Applied"}
+            </Button>
           </div>
 
-          {/* Follow-up */}
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Clock className="w-4 h-4" />
-            Follow-up reminder:
-            <span className="text-foreground font-semibold">
-              {format(new Date(job.followUpDate), "MMMM d, yyyy")}
-            </span>
-          </div>
+          <Link
+            href={`/job/${job.id}`}
+            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+          >
+            View full pipeline <ArrowUpRight className="w-3 h-3" />
+          </Link>
         </CardContent>
       </Card>
 
       {/* Action buttons */}
       <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
-        <Button
-          onClick={handleMarkApplied}
-          disabled={updateJob.isPending}
-          className="gap-2 bg-primary text-primary-foreground hover:bg-primary/90 flex-1"
-          size="lg"
-        >
-          <CheckCheck className="w-5 h-5" />
-          Mark as Applied
-        </Button>
-        <Button
-          variant="outline"
-          onClick={handleSaveForLater}
-          disabled={updateJob.isPending}
-          className="gap-2 flex-1"
-          size="lg"
-        >
-          <ArrowRight className="w-5 h-5" />
-          Save for Later
-        </Button>
         <Button
           variant="outline"
           onClick={() => setShowPass(true)}
@@ -361,17 +319,17 @@ export default function Today() {
           <X className="w-5 h-5" />
           Not for Me
         </Button>
+        <Button
+          variant="ghost"
+          onClick={handleSnooze}
+          disabled={snoozeJob.isPending}
+          className="gap-2 flex-1 text-muted-foreground hover:text-foreground"
+          size="lg"
+        >
+          <Moon className="w-4 h-4" />
+          Not today
+        </Button>
       </div>
-
-      <Button
-        variant="ghost"
-        onClick={handleSnooze}
-        disabled={snoozeJob.isPending}
-        className="gap-2 w-full mt-2 text-muted-foreground hover:text-foreground"
-      >
-        <Moon className="w-4 h-4" />
-        Not today — remind me tomorrow
-      </Button>
 
       {/* Pass dialog inline */}
       {showPass && (
@@ -383,17 +341,17 @@ export default function Today() {
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
-              This archives the card and drafts a polite reply you can send to
-              your friend. No guilt, no loose ends.
+              Archives the card. No guilt, no loose ends.
+              {job.sentBy && " Optionally draft a reply to send your friend:"}
             </p>
-            <Textarea
-              value={
-                passMessage ||
-                `Hey ${job.sentBy || "there"}, thanks so much for sending this my way! I took a close look and while it's a solid opportunity, it's not quite the right fit for what I'm targeting right now. Really appreciate you keeping me in mind — means a lot!`
-              }
-              onChange={(e) => setPassMessage(e.target.value)}
-              className="min-h-[100px] text-sm"
-            />
+            {job.sentBy && (
+              <Textarea
+                value={passMessage}
+                onChange={(e) => setPassMessage(e.target.value)}
+                placeholder={`Hey ${job.sentBy}, thanks for sending this — not quite the right fit right now.`}
+                className="min-h-[100px] text-sm"
+              />
+            )}
             <div className="flex flex-col sm:flex-row gap-2">
               <Button
                 variant="destructive"
@@ -402,7 +360,7 @@ export default function Today() {
                 className="gap-2"
               >
                 <X className="w-4 h-4" />
-                Archive & Copy Message
+                Archive
               </Button>
               <Button
                 variant="ghost"

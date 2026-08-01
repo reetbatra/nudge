@@ -19,54 +19,21 @@ export interface Session {
   userEmail?: string | null;
   /** Cumulative points from dumps/outreach/applications — never decreases */
   momentumPoints: number;
-  isSubscribed: boolean;
+  /**
+     * Days since the previous time /session was fetched, computed before this call updates it. Null on first-ever visit.
+     * @nullable
+     */
+  daysSinceLastVisit?: number | null;
 }
-
-/**
- * @nullable
- */
-export type JobSourcePlatform = typeof JobSourcePlatform[keyof typeof JobSourcePlatform] | null;
-
-
-export const JobSourcePlatform = {
-  linkedin: 'linkedin',
-  twitter: 'twitter',
-  job_site: 'job_site',
-  text: 'text',
-} as const;
-
-export type JobActionType = typeof JobActionType[keyof typeof JobActionType];
-
-
-export const JobActionType = {
-  apply: 'apply',
-  connect: 'connect',
-  refer: 'refer',
-} as const;
 
 export type JobStatus = typeof JobStatus[keyof typeof JobStatus];
 
 
 export const JobStatus = {
   new: 'new',
-  outreach: 'outreach',
   in_progress: 'in_progress',
   applied: 'applied',
-  following_up: 'following_up',
-  done: 'done',
   passed: 'passed',
-} as const;
-
-/**
- * @nullable
- */
-export type JobReferralStatus = typeof JobReferralStatus[keyof typeof JobReferralStatus] | null;
-
-
-export const JobReferralStatus = {
-  requested: 'requested',
-  submitted: 'submitted',
-  no_response: 'no_response',
 } as const;
 
 export type JobJobTrack = typeof JobJobTrack[keyof typeof JobJobTrack];
@@ -85,28 +52,29 @@ export interface Job {
   /** @nullable */
   rawInput?: string | null;
   /** @nullable */
-  sourcePlatform?: JobSourcePlatform;
-  /** @nullable */
   sentBy?: string | null;
   /** @nullable */
   senderContext?: string | null;
   company: string;
   role: string;
-  actionType: JobActionType;
-  /** @nullable */
+  /**
+     * Link to the job posting / application page
+     * @nullable
+     */
+  jobUrl?: string | null;
+  /**
+     * Who to ask for a referral, if known
+     * @nullable
+     */
   contactPerson?: string | null;
-  coldOutreach: string;
+  referralDone: boolean;
   /** @nullable */
-  referralAsk?: string | null;
-  resumeTodo: string;
+  referralNote?: string | null;
+  resumeDone: boolean;
+  /** @nullable */
+  appliedAt?: string | null;
   followUpDate: string;
-  /** @nullable */
-  followUpEmail?: string | null;
-  /** @nullable */
-  emailSentAt?: string | null;
   status: JobStatus;
-  /** @nullable */
-  referralStatus?: JobReferralStatus;
   isArchived?: boolean;
   /** @nullable */
   archiveReason?: string | null;
@@ -146,25 +114,6 @@ export interface ParseImageInput {
   senderContext?: string | null;
 }
 
-export type ParsedJobActionType = typeof ParsedJobActionType[keyof typeof ParsedJobActionType];
-
-
-export const ParsedJobActionType = {
-  apply: 'apply',
-  connect: 'connect',
-  refer: 'refer',
-} as const;
-
-export type ParsedJobSourcePlatform = typeof ParsedJobSourcePlatform[keyof typeof ParsedJobSourcePlatform];
-
-
-export const ParsedJobSourcePlatform = {
-  linkedin: 'linkedin',
-  twitter: 'twitter',
-  job_site: 'job_site',
-  text: 'text',
-} as const;
-
 export type ParsedJobJobTrack = typeof ParsedJobJobTrack[keyof typeof ParsedJobJobTrack];
 
 
@@ -178,15 +127,15 @@ export const ParsedJobJobTrack = {
 export interface ParsedJob {
   company: string;
   role: string;
-  actionType: ParsedJobActionType;
   /** @nullable */
   contactPerson?: string | null;
-  sourcePlatform: ParsedJobSourcePlatform;
   jobTrack?: ParsedJobJobTrack;
 }
 
-export interface KitInput {
+export interface CreateJobInput {
   rawInput: string;
+  /** @nullable */
+  jobUrl?: string | null;
   /** @nullable */
   sentBy?: string | null;
   /** @nullable */
@@ -199,24 +148,9 @@ export type JobUpdateStatus = typeof JobUpdateStatus[keyof typeof JobUpdateStatu
 
 export const JobUpdateStatus = {
   new: 'new',
-  outreach: 'outreach',
   in_progress: 'in_progress',
   applied: 'applied',
-  following_up: 'following_up',
-  done: 'done',
   passed: 'passed',
-} as const;
-
-/**
- * @nullable
- */
-export type JobUpdateReferralStatus = typeof JobUpdateReferralStatus[keyof typeof JobUpdateReferralStatus] | null;
-
-
-export const JobUpdateReferralStatus = {
-  requested: 'requested',
-  submitted: 'submitted',
-  no_response: 'no_response',
 } as const;
 
 export interface JobUpdate {
@@ -226,9 +160,23 @@ export interface JobUpdate {
   /** @nullable */
   role?: string | null;
   /** @nullable */
-  resumeTodo?: string | null;
+  jobUrl?: string | null;
   /** @nullable */
-  referralStatus?: JobUpdateReferralStatus;
+  contactPerson?: string | null;
+  referralDone?: boolean;
+  /** @nullable */
+  referralNote?: string | null;
+  resumeDone?: boolean;
+  /** Set true to mark applied (stamps appliedAt), false to un-apply */
+  applied?: boolean;
+}
+
+export interface ArchiveSearchResult {
+  archivedCount: number;
+}
+
+export interface AcknowledgeVisitResult {
+  acknowledged: boolean;
 }
 
 export interface PassJobInput {
@@ -243,36 +191,19 @@ export interface PassJobInput {
 
 export interface BoardStats {
   new: number;
-  outreach: number;
   in_progress: number;
   applied: number;
-  following_up: number;
-  done: number;
-  passed?: number;
   total: number;
   applicationsThisMonth: number;
-  outreachThisMonth: number;
 }
-
-export type QuickCreateInputActionType = typeof QuickCreateInputActionType[keyof typeof QuickCreateInputActionType];
-
-
-export const QuickCreateInputActionType = {
-  apply: 'apply',
-  connect: 'connect',
-  refer: 'refer',
-} as const;
 
 export type QuickCreateInputStatus = typeof QuickCreateInputStatus[keyof typeof QuickCreateInputStatus];
 
 
 export const QuickCreateInputStatus = {
   new: 'new',
-  outreach: 'outreach',
   in_progress: 'in_progress',
   applied: 'applied',
-  following_up: 'following_up',
-  done: 'done',
   passed: 'passed',
 } as const;
 
@@ -289,16 +220,13 @@ export const QuickCreateInputJobTrack = {
 export interface QuickCreateInput {
   company: string;
   role: string;
-  actionType?: QuickCreateInputActionType;
+  /** @nullable */
+  jobUrl?: string | null;
   status?: QuickCreateInputStatus;
   /** @nullable */
   contactPerson?: string | null;
   /** @nullable */
   sentBy?: string | null;
-  /** @nullable */
-  coldOutreach?: string | null;
-  /** @nullable */
-  referralAsk?: string | null;
   jobTrack?: QuickCreateInputJobTrack;
 }
 
@@ -335,9 +263,5 @@ export interface PushSentAck {
 
 export interface SessionPatchInput {
   userEmail?: string;
-}
-
-export interface CheckoutSession {
-  checkoutUrl: string;
 }
 

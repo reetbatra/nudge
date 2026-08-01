@@ -6,14 +6,14 @@ import { useKitContext } from "@/context/KitContext";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Loader2, CheckCircle2, AlertCircle, FileText } from "lucide-react";
+import { Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 
-type Stage = "fetching" | "parsing" | "writing" | "done" | "error";
+type Stage = "fetching" | "parsing" | "saving" | "done" | "error";
 
-const STAGE_LABELS: Record<"fetching" | "parsing" | "writing", string> = {
+const STAGE_LABELS: Record<"fetching" | "parsing" | "saving", string> = {
   fetching: "Fetching job details...",
   parsing: "Understanding the opportunity...",
-  writing: "Writing your outreach kit...",
+  saving: "Adding to your pipeline...",
 };
 
 function isUrl(str: string): boolean {
@@ -25,58 +25,10 @@ function isUrl(str: string): boolean {
   }
 }
 
-async function readSSEStream(
-  response: Response,
-  onChunk: (text: string) => void,
-  onDone: () => void
-): Promise<{ jobId: string | null }> {
-  const reader = response.body!.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  let jobId: string | null = null;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split("\n");
-    buffer = lines.pop() ?? "";
-
-    for (const line of lines) {
-      if (!line.startsWith("data: ")) continue;
-      const data = line.slice(6);
-      if (data === "[DONE]") {
-        onDone();
-      } else if (data.startsWith("{")) {
-        let parsed: { chunk?: string; job?: { id: string }; error?: string; warning?: string };
-        try {
-          parsed = JSON.parse(data);
-        } catch {
-          continue;
-        }
-        if (parsed.chunk) {
-          onChunk(parsed.chunk);
-        }
-        if (parsed.job) {
-          jobId = parsed.job.id;
-        }
-        if (parsed.error) {
-          throw new Error(parsed.error);
-        }
-      }
-    }
-  }
-
-  return { jobId };
-}
-
 type ParsedJob = {
   company: string;
   role: string;
-  actionType: string;
   contactPerson: string | null;
-  sourcePlatform: string;
   jobTrack?: string;
 };
 
@@ -86,22 +38,34 @@ export default function Loading() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const [streamedText, setStreamedText] = useState("");
   const [stage, setStage] = useState<Stage>("fetching");
   const [errorMessage, setErrorMessage] = useState("");
   const [needsManualPaste, setNeedsManualPaste] = useState(false);
   const [manualContent, setManualContent] = useState("");
 
-  // Batch generation state
+  // Batch creation state (multi-job screenshots)
   const [batchTotal, setBatchTotal] = useState(0);
   const [batchDone, setBatchDone] = useState(0);
   const [batchMode, setBatchMode] = useState(false);
+
+  const createJob = async (rawInput: string, jobUrl: string | null, sentBy?: string | null, senderContext?: string | null, parsed?: ParsedJob) => {
+    const baseUrl = import.meta.env.BASE_URL;
+    const res = await fetch(`${baseUrl}api/jobs/create`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rawInput, jobUrl, sentBy, senderContext, parsed }),
+    });
+    if (!res.ok) {
+      const errData = (await res.json().catch(() => ({ error: "Could not add job" }))) as { error?: string };
+      throw new Error(errData?.error ?? "Could not add job");
+    }
+    return (await res.json()) as { id: string };
+  };
 
   const run = async (overrideContent?: string) => {
     if (!inputPayload) return;
     setStage("fetching");
     setErrorMessage("");
-    setStreamedText("");
     setNeedsManualPaste(false);
     setBatchTotal(0);
     setBatchDone(0);
@@ -110,7 +74,6 @@ export default function Loading() {
     const { rawInput, sentBy, senderContext, imageBase64, jobTrackOverride } = inputPayload;
     const baseUrl = import.meta.env.BASE_URL;
 
-    let content = overrideContent ?? rawInput;
     let isMounted = true;
 
     try {
@@ -120,7 +83,7 @@ export default function Loading() {
         const parseRes = await fetch(`${baseUrl}api/jobs/parse-image`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ imageBase64, sentBy, senderContext }),
+          body: JSON.stringify({ imageBase64 }),
         });
 
         if (!parseRes.ok) {
@@ -131,19 +94,8 @@ export default function Loading() {
           return;
         }
 
-        const parseData = await parseRes.json() as { jobs?: ParsedJob[] } | ParsedJob;
-
-        // Normalize: handle both new array format and old single-object format
-        let jobs: ParsedJob[];
-        if ("jobs" in parseData && Array.isArray(parseData.jobs)) {
-          jobs = parseData.jobs;
-        } else if ("company" in parseData && "role" in parseData) {
-          jobs = [parseData as ParsedJob];
-        } else {
-          setStage("error");
-          setErrorMessage("Could not parse job info from the image.");
-          return;
-        }
+        const parseData = await parseRes.json() as { jobs?: ParsedJob[] };
+        let jobs: ParsedJob[] = Array.isArray(parseData.jobs) ? parseData.jobs : [];
 
         if (jobs.length === 0) {
           setStage("error");
@@ -156,84 +108,36 @@ export default function Loading() {
         }
 
         if (!isMounted) return;
+        setStage("saving");
 
         if (jobs.length === 1) {
-          // Single job: existing flow
-          setStage("writing");
-          const generateRes = await fetch(`${baseUrl}api/jobs/generate`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ rawInput: "Screenshot upload", sentBy, senderContext, parsed: jobs[0] }),
-          });
-
-          if (!generateRes.ok) {
-            const errData = (await generateRes.json().catch(() => ({ error: "Generation failed" }))) as {
-              error?: string;
-            };
-            throw new Error(errData?.error ?? "Generation failed");
-          }
-
-          const { jobId } = await readSSEStream(
-            generateRes,
-            (chunk) => setStreamedText((prev) => prev + chunk),
-            () => {
-              setStage("done");
-              queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
-              queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
-            }
-          );
-
-          if (jobId) {
-            setInputPayload(null);
-            if (isMounted) navigate(`/kit/${jobId}`);
-          }
+          const job = await createJob("Screenshot upload", null, sentBy, senderContext, jobs[0]);
+          setStage("done");
+          queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+          setInputPayload(null);
+          if (isMounted) navigate(`/job/${job.id}`);
           return;
         }
 
-        // Multiple jobs: batch generation
+        // Multiple jobs: batch creation
         setBatchMode(true);
         setBatchTotal(jobs.length);
         setBatchDone(0);
-        setStage("writing");
 
         const createdJobIds: string[] = [];
         const failedJobs: string[] = [];
 
         for (let i = 0; i < jobs.length; i++) {
           if (!isMounted) return;
-
           const job = jobs[i];
           setBatchDone(i);
-
           try {
-            const generateRes = await fetch(`${baseUrl}api/jobs/generate`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                rawInput: "Screenshot upload",
-                sentBy,
-                senderContext,
-                parsed: job,
-              }),
-            });
-
-            if (!generateRes.ok) {
-              failedJobs.push(`${job.company} - ${job.role}`);
-              continue;
-            }
-
-            const { jobId } = await readSSEStream(
-              generateRes,
-              () => {}, // No streaming UI for batch mode
-              () => {}
-            );
-
-            if (jobId) {
-              createdJobIds.push(jobId);
-            }
+            const created = await createJob("Screenshot upload", null, sentBy, senderContext, job);
+            createdJobIds.push(created.id);
           } catch (err) {
             failedJobs.push(`${job.company} - ${job.role}`);
-            console.error("Batch generation error for job:", job, err);
+            console.error("Batch creation error for job:", job, err);
           }
         }
 
@@ -247,23 +151,24 @@ export default function Loading() {
         setInputPayload(null);
 
         if (createdJobIds.length > 0) {
-          const successMsg = `${createdJobIds.length} kit${createdJobIds.length > 1 ? "s" : ""} created`;
-          const failMsg = failedJobs.length > 0
-            ? ` (${failedJobs.length} skipped)`
-            : "";
-          toast({ title: successMsg + failMsg, description: "Check your Board to see all kits." });
+          const successMsg = `${createdJobIds.length} job${createdJobIds.length > 1 ? "s" : ""} added`;
+          const failMsg = failedJobs.length > 0 ? ` (${failedJobs.length} skipped)` : "";
+          toast({ title: successMsg + failMsg, description: "Check your Board to see them all." });
           navigate("/board");
         } else {
           setStage("error");
           setErrorMessage(failedJobs.length > 0
-            ? `Could not generate kits for: ${failedJobs.join(", ")}. Try again or paste text directly.`
-            : "Could not generate any kits. Please try again."
+            ? `Could not add: ${failedJobs.join(", ")}. Try again or paste text directly.`
+            : "Could not add any jobs. Please try again."
           );
         }
         return;
       }
 
-      if (!overrideContent && isUrl(rawInput)) {
+      let content = overrideContent ?? rawInput;
+      const jobUrl = !overrideContent && isUrl(rawInput) ? rawInput.trim() : null;
+
+      if (jobUrl) {
         const fetchRes = await fetch(`${baseUrl}api/jobs/fetch-url`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -286,7 +191,7 @@ export default function Loading() {
       const parseRes = await fetch(`${baseUrl}api/jobs/parse`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content, sentBy, senderContext }),
+        body: JSON.stringify({ content }),
       });
 
       if (parseRes.ok) {
@@ -303,35 +208,14 @@ export default function Loading() {
       }
 
       if (!isMounted) return;
-      setStage("writing");
+      setStage("saving");
 
-      const generateRes = await fetch(`${baseUrl}api/jobs/generate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rawInput, sentBy, senderContext, parsed: parsedJob }),
-      });
-
-      if (!generateRes.ok) {
-        const errData = (await generateRes.json().catch(() => ({ error: "Generation failed" }))) as {
-          error?: string;
-        };
-        throw new Error(errData?.error ?? "Generation failed");
-      }
-
-      const { jobId } = await readSSEStream(
-        generateRes,
-        (chunk) => setStreamedText((prev) => prev + chunk),
-        () => {
-          setStage("done");
-          queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
-          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
-        }
-      );
-
-      if (jobId) {
-        setInputPayload(null);
-        if (isMounted) navigate(`/kit/${jobId}`);
-      }
+      const job = await createJob(rawInput, jobUrl, sentBy, senderContext, parsedJob);
+      setStage("done");
+      queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+      setInputPayload(null);
+      if (isMounted) navigate(`/job/${job.id}`);
     } catch (err) {
       if (isMounted) {
         setStage("error");
@@ -347,7 +231,7 @@ export default function Loading() {
 
   useEffect(() => {
     if (!inputPayload) {
-      navigate("/");
+      navigate("/dump");
       return;
     }
     run();
@@ -362,12 +246,12 @@ export default function Loading() {
           Couldn't fetch that URL automatically
         </h2>
         <p className="text-muted-foreground text-center text-sm max-w-md">
-          Some job pages block automated fetches. Paste the job description or message text below
-          and we'll generate your kit from that.
+          Some job pages block automated fetches. Paste the job description below
+          and we'll add it from that.
         </p>
         <Textarea
           className="w-full min-h-[200px] font-mono text-sm bg-white"
-          placeholder="Paste the job description, LinkedIn post, or WhatsApp message here..."
+          placeholder="Paste the job description here..."
           value={manualContent}
           onChange={(e) => setManualContent(e.target.value)}
           autoFocus
@@ -376,7 +260,7 @@ export default function Loading() {
           <Button
             variant="outline"
             className="flex-1"
-            onClick={() => navigate("/")}
+            onClick={() => navigate("/dump")}
           >
             Back
           </Button>
@@ -385,7 +269,7 @@ export default function Loading() {
             disabled={!manualContent.trim()}
             onClick={() => run(manualContent)}
           >
-            Generate Kit
+            Add to Pipeline
           </Button>
         </div>
       </div>
@@ -401,7 +285,7 @@ export default function Loading() {
         </h2>
         <p className="text-muted-foreground text-center text-sm max-w-md">{errorMessage}</p>
         <div className="flex gap-3">
-          <Button variant="outline" onClick={() => navigate("/")}>
+          <Button variant="outline" onClick={() => navigate("/dump")}>
             Start over
           </Button>
           <Button onClick={() => run()}>Try again</Button>
@@ -421,35 +305,35 @@ export default function Loading() {
       <h2 className="text-xl sm:text-3xl font-serif font-bold text-foreground mb-3 text-center">
         {stage === "done"
           ? batchMode
-            ? `${batchDone} kit${batchDone > 1 ? "s" : ""} created!`
-            : "Done! Taking you to your kit"
+            ? `${batchDone} job${batchDone > 1 ? "s" : ""} added!`
+            : "Added to your pipeline"
           : batchMode
-            ? `Generating kit ${Math.min(batchDone + 1, batchTotal)} of ${batchTotal}...`
-            : "Brewing your outreach..."}
+            ? `Adding job ${Math.min(batchDone + 1, batchTotal)} of ${batchTotal}...`
+            : "One sec..."}
       </h2>
 
       <div className="flex items-center gap-2 mb-10 flex-wrap justify-center">
-        {(["fetching", "parsing", "writing"] as const).map((s) => (
+        {(["fetching", "parsing", "saving"] as const).map((s) => (
           <span
             key={s}
             className={`text-sm px-3 py-1 rounded-full transition-colors font-medium ${
               stage === s
                 ? "bg-primary text-primary-foreground"
                 : stage === "done" ||
-                  (s === "fetching" && ["parsing", "writing"].includes(stage)) ||
-                  (s === "parsing" && stage === "writing")
+                  (s === "fetching" && ["parsing", "saving"].includes(stage)) ||
+                  (s === "parsing" && stage === "saving")
                 ? "bg-primary/15 text-primary"
                 : "bg-muted text-muted-foreground"
             }`}
           >
-            {batchMode && s === "writing"
-              ? `Generating ${batchTotal} kit${batchTotal > 1 ? "s" : ""}...`
+            {batchMode && s === "saving"
+              ? `Adding ${batchTotal} job${batchTotal > 1 ? "s" : ""}...`
               : STAGE_LABELS[s]}
           </span>
         ))}
       </div>
 
-      {batchMode && stage === "writing" && batchTotal > 1 && (
+      {batchMode && stage === "saving" && batchTotal > 1 && (
         <div className="w-full max-w-md mb-6">
           <div className="flex justify-between text-sm text-muted-foreground mb-2">
             <span>Progress</span>
@@ -460,32 +344,6 @@ export default function Loading() {
               className="h-full bg-primary rounded-full transition-all duration-500"
               style={{ width: `${(batchDone / batchTotal) * 100}%` }}
             />
-          </div>
-        </div>
-      )}
-
-      {batchMode && stage === "done" ? (
-        <div className="w-full flex flex-col items-center gap-4">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <FileText className="w-5 h-5 text-primary" />
-            <span className="text-sm">All kits are on your Board</span>
-          </div>
-        </div>
-      ) : streamedText ? (
-        <div className="w-full bg-white border border-border p-6 rounded-lg shadow-sm min-h-[260px] font-mono text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed relative overflow-hidden">
-          {streamedText}
-          <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-white to-transparent pointer-events-none" />
-        </div>
-      ) : (
-        <div className="w-full bg-white border border-border p-6 rounded-lg shadow-sm min-h-[100px] flex items-center justify-center">
-          <div className="flex gap-1.5">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className="w-2 h-2 rounded-full bg-primary/40 animate-bounce"
-                style={{ animationDelay: `${i * 0.15}s` }}
-              />
-            ))}
           </div>
         </div>
       )}

@@ -12,7 +12,6 @@ tags:
   - name: session
   - name: jobs
   - name: push
-  - name: subscription
 
 paths:
   /healthz:
@@ -57,6 +56,19 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Session"
+
+  /session/acknowledge-visit:
+    post:
+      operationId: acknowledgeVisit
+      tags: [session]
+      summary: Record this visit, advancing lastSeenAt — call once per app load
+      responses:
+        "200":
+          description: Visit acknowledged
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AcknowledgeVisitResult"
 
   /jobs:
     get:
@@ -148,6 +160,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
+  /jobs/archive-search:
+    post:
+      operationId: archiveSearch
+      tags: [jobs]
+      summary: Archive every active job to start a fresh search — nothing is deleted
+      responses:
+        "200":
+          description: Search archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ArchiveSearchResult"
+
   /jobs/fetch-url:
     post:
       operationId: fetchUrl
@@ -223,24 +248,30 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
-  /jobs/generate:
+  /jobs/create:
     post:
-      operationId: generateKit
+      operationId: createJob
       tags: [jobs]
-      summary: Generate outreach kit (streams SSE cold outreach text, resolves to saved Job)
+      summary: Create a job from raw input (link or pasted text), parsing company/role via AI
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/KitInput"
+              $ref: "#/components/schemas/CreateJobInput"
       responses:
         "200":
-          description: SSE stream — emits chunk events then a final job event
+          description: Created job
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Job"
+        "422":
+          description: Could not parse job info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 
   /jobs/quick-create:
     post:
@@ -446,31 +477,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 
-  /subscription/checkout:
-    post:
-      operationId: createCheckoutSession
-      tags: [subscription]
-      summary: Create a Dodo Payments checkout session for the current session
-      responses:
-        "200":
-          description: Checkout session created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CheckoutSession"
-        "500":
-          description: Dodo Payments is not configured
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-        "502":
-          description: Dodo Payments did not return a checkout URL
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
-
 components:
   schemas:
     HealthStatus:
@@ -489,7 +495,7 @@ components:
 
     Session:
       type: object
-      required: [sessionId, momentumPoints, isSubscribed]
+      required: [sessionId, momentumPoints]
       properties:
         sessionId:
           type: string
@@ -498,12 +504,13 @@ components:
         momentumPoints:
           type: integer
           description: Cumulative points from dumps/outreach/applications — never decreases
-        isSubscribed:
-          type: boolean
+        daysSinceLastVisit:
+          type: ["integer", "null"]
+          description: Days since the previous time /session was fetched, computed before this call updates it. Null on first-ever visit.
 
     Job:
       type: object
-      required: [id, company, role, actionType, status, coldOutreach, resumeTodo, followUpDate, createdAt]
+      required: [id, company, role, status, referralDone, resumeDone, followUpDate, createdAt]
       properties:
         id:
           type: string
@@ -512,9 +519,6 @@ components:
           format: date-time
         rawInput:
           type: ["string", "null"]
-        sourcePlatform:
-          type: ["string", "null"]
-          enum: [linkedin, twitter, job_site, text, null]
         sentBy:
           type: ["string", "null"]
         senderContext:
@@ -523,31 +527,27 @@ components:
           type: string
         role:
           type: string
-        actionType:
-          type: string
-          enum: [apply, connect, refer]
+        jobUrl:
+          type: ["string", "null"]
+          description: Link to the job posting / application page
         contactPerson:
           type: ["string", "null"]
-        coldOutreach:
-          type: string
-        referralAsk:
+          description: Who to ask for a referral, if known
+        referralDone:
+          type: boolean
+        referralNote:
           type: ["string", "null"]
-        resumeTodo:
-          type: string
+        resumeDone:
+          type: boolean
+        appliedAt:
+          type: ["string", "null"]
+          format: date-time
         followUpDate:
           type: string
           format: date-time
-        followUpEmail:
-          type: ["string", "null"]
-        emailSentAt:
-          type: ["string", "null"]
-          format: date-time
         status:
           type: string
-          enum: [new, outreach, in_progress, applied, following_up, done, passed]
-        referralStatus:
-          type: ["string", "null"]
-          enum: [requested, submitted, no_response, null]
+          enum: [new, in_progress, applied, passed]
         isArchived:
           type: boolean
         archiveReason:
@@ -606,30 +606,26 @@ components:
 
     ParsedJob:
       type: object
-      required: [company, role, actionType, sourcePlatform]
+      required: [company, role]
       properties:
         company:
           type: string
         role:
           type: string
-        actionType:
-          type: string
-          enum: [apply, connect, refer]
         contactPerson:
           type: ["string", "null"]
-        sourcePlatform:
-          type: string
-          enum: [linkedin, twitter, job_site, text]
         jobTrack:
           type: string
           enum: [devrel, fde, product, other]
 
-    KitInput:
+    CreateJobInput:
       type: object
       required: [rawInput]
       properties:
         rawInput:
           type: string
+        jobUrl:
+          type: ["string", "null"]
         sentBy:
           type: ["string", "null"]
         senderContext:
@@ -642,16 +638,38 @@ components:
       properties:
         status:
           type: string
-          enum: [new, outreach, in_progress, applied, following_up, done, passed]
+          enum: [new, in_progress, applied, passed]
         company:
           type: ["string", "null"]
         role:
           type: ["string", "null"]
-        resumeTodo:
+        jobUrl:
           type: ["string", "null"]
-        referralStatus:
+        contactPerson:
           type: ["string", "null"]
-          enum: [requested, submitted, no_response, null]
+        referralDone:
+          type: boolean
+        referralNote:
+          type: ["string", "null"]
+        resumeDone:
+          type: boolean
+        applied:
+          type: boolean
+          description: Set true to mark applied (stamps appliedAt), false to un-apply
+
+    ArchiveSearchResult:
+      type: object
+      required: [archivedCount]
+      properties:
+        archivedCount:
+          type: integer
+
+    AcknowledgeVisitResult:
+      type: object
+      required: [acknowledged]
+      properties:
+        acknowledged:
+          type: boolean
 
     PassJobInput:
       type: object
@@ -666,27 +684,17 @@ components:
 
     BoardStats:
       type: object
-      required: [new, outreach, in_progress, applied, following_up, done, total, applicationsThisMonth, outreachThisMonth]
+      required: [new, in_progress, applied, total, applicationsThisMonth]
       properties:
         new:
-          type: integer
-        outreach:
           type: integer
         in_progress:
           type: integer
         applied:
           type: integer
-        following_up:
-          type: integer
-        done:
-          type: integer
-        passed:
-          type: integer
         total:
           type: integer
         applicationsThisMonth:
-          type: integer
-        outreachThisMonth:
           type: integer
 
     QuickCreateInput:
@@ -697,21 +705,15 @@ components:
           type: string
         role:
           type: string
-        actionType:
-          type: string
-          enum: [apply, connect, refer]
-          default: apply
+        jobUrl:
+          type: ["string", "null"]
         status:
           type: string
-          enum: [new, outreach, in_progress, applied, following_up, done, passed]
+          enum: [new, in_progress, applied, passed]
           default: new
         contactPerson:
           type: ["string", "null"]
         sentBy:
-          type: ["string", "null"]
-        coldOutreach:
-          type: ["string", "null"]
-        referralAsk:
           type: ["string", "null"]
         jobTrack:
           type: string
@@ -772,11 +774,4 @@ components:
       type: object
       properties:
         userEmail:
-          type: string
-
-    CheckoutSession:
-      type: object
-      required: [checkoutUrl]
-      properties:
-        checkoutUrl:
           type: string

@@ -65,11 +65,11 @@ export default function Dump() {
           </span>
         </div>
         <h1 className="text-xl sm:text-2xl md:text-3xl font-serif font-medium text-foreground mb-3 sm:mb-4">
-          Job opportunities, activated.
+          Add a job to the pipeline.
         </h1>
         <p className="text-sm sm:text-lg text-muted-foreground max-w-xl mx-auto">
-          Paste a job link or a message from a friend. Get a ready-to-send cold
-          email, referral ask, and resume to-do list in 30 seconds.
+          Paste a job link or description. We'll pull the company and role, then
+          track it through referral → resume → apply.
         </p>
       </div>
 
@@ -77,17 +77,17 @@ export default function Dump() {
         <CardHeader className="bg-primary/5 pb-6 border-b border-primary/10">
           <CardTitle className="font-serif text-2xl flex items-center gap-2">
             <Briefcase className="w-5 h-5 text-primary" />
-            New Dump
+            New Job
           </CardTitle>
           <CardDescription>
-            Forwarded from WhatsApp, Twitter, or LinkedIn? Paste it below, or upload a screenshot.
+            Paste the job posting link or description below, or upload a screenshot.
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2">
               <Label htmlFor="rawInput" className="text-sm font-semibold">
-                The Job / Message
+                The Job Link / Description
               </Label>
               {!imageBase64 ? (
                 <Textarea
@@ -134,7 +134,7 @@ export default function Dump() {
                     Or upload a screenshot
                   </Button>
                   <span className="text-xs text-muted-foreground">
-                    WhatsApp, LinkedIn, Twitter, even a photo of your screen
+                    A job board listing, LinkedIn post, even a photo of your screen
                   </span>
                 </div>
               )}
@@ -155,11 +155,11 @@ export default function Dump() {
                   className="text-sm font-semibold flex items-center gap-2"
                 >
                   <UserRound className="w-4 h-4 text-muted-foreground" />
-                  Sent by (Optional)
+                  Forwarded by (Optional)
                 </Label>
                 <Input
                   id="sentBy"
-                  placeholder="e.g. Harkirat"
+                  placeholder="e.g. Harkirat, if a friend sent this"
                   className="bg-white"
                   value={sentBy}
                   onChange={(e) => setSentBy(e.target.value)}
@@ -189,7 +189,7 @@ export default function Dump() {
               className="w-full h-12 text-lg font-serif italic tracking-wide mt-4"
               disabled={!rawInput.trim() && !imageBase64}
             >
-              Generate Kit
+              Add to Pipeline
             </Button>
           </form>
         </CardContent>

@@ -5,16 +5,12 @@
  * Nudge API — job opportunity activation kit
  * OpenAPI spec version: 0.1.0
  */
-import type { ParsedJobActionType } from './parsedJobActionType';
 import type { ParsedJobJobTrack } from './parsedJobJobTrack';
-import type { ParsedJobSourcePlatform } from './parsedJobSourcePlatform';
 
 export interface ParsedJob {
   company: string;
   role: string;
-  actionType: ParsedJobActionType;
   /** @nullable */
   contactPerson?: string | null;
-  sourcePlatform: ParsedJobSourcePlatform;
   jobTrack?: ParsedJobJobTrack;
 }

@@ -1,15 +1,14 @@
-import { pgTable, text, boolean, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 export const sessionsTable = pgTable("sessions", {
   id: text("id").primaryKey(),
   kitCount: integer("kit_count").notNull().default(0),
-  isSubscribed: boolean("is_subscribed").notNull().default(false),
   trialEndAt: timestamp("trial_end_at"),
-  dodoSubscriptionId: text("dodo_subscription_id"),
   userEmail: text("user_email"),
   momentumPoints: integer("momentum_points").notNull().default(0),
+  lastSeenAt: timestamp("last_seen_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

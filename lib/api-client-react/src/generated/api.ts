@@ -20,13 +20,14 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AcknowledgeVisitResult,
   ApiError,
+  ArchiveSearchResult,
   BoardStats,
-  CheckoutSession,
+  CreateJobInput,
   HealthStatus,
   Job,
   JobUpdate,
-  KitInput,
   ParseImageInput,
   ParseInput,
   ParsedJob,
@@ -292,6 +293,76 @@ export const usePatchSession = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getPatchSessionMutationOptions(options));
+    }
+
+export const getAcknowledgeVisitUrl = () => {
+
+
+
+
+  return `/api/session/acknowledge-visit`
+}
+
+/**
+ * @summary Record this visit, advancing lastSeenAt — call once per app load
+ */
+export const acknowledgeVisit = async ( options?: RequestInit): Promise<AcknowledgeVisitResult> => {
+
+  return customFetch<AcknowledgeVisitResult>(getAcknowledgeVisitUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getAcknowledgeVisitMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeVisit>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acknowledgeVisit>>, TError,void, TContext> => {
+
+const mutationKey = ['acknowledgeVisit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acknowledgeVisit>>, void> = () => {
+
+
+          return  acknowledgeVisit(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcknowledgeVisitMutationResult = NonNullable<Awaited<ReturnType<typeof acknowledgeVisit>>>
+
+    export type AcknowledgeVisitMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Record this visit, advancing lastSeenAt — call once per app load
+ */
+export const useAcknowledgeVisit = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeVisit>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof acknowledgeVisit>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getAcknowledgeVisitMutationOptions(options));
     }
 
 export const getListJobsUrl = () => {
@@ -589,6 +660,76 @@ export const usePassJob = <TError = ErrorType<ApiError>,
       return useMutation(getPassJobMutationOptions(options));
     }
 
+export const getArchiveSearchUrl = () => {
+
+
+
+
+  return `/api/jobs/archive-search`
+}
+
+/**
+ * @summary Archive every active job to start a fresh search — nothing is deleted
+ */
+export const archiveSearch = async ( options?: RequestInit): Promise<ArchiveSearchResult> => {
+
+  return customFetch<ArchiveSearchResult>(getArchiveSearchUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getArchiveSearchMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveSearch>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof archiveSearch>>, TError,void, TContext> => {
+
+const mutationKey = ['archiveSearch'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof archiveSearch>>, void> = () => {
+
+
+          return  archiveSearch(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArchiveSearchMutationResult = NonNullable<Awaited<ReturnType<typeof archiveSearch>>>
+
+    export type ArchiveSearchMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Archive every active job to start a fresh search — nothing is deleted
+ */
+export const useArchiveSearch = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveSearch>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof archiveSearch>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getArchiveSearchMutationOptions(options));
+    }
+
 export const getFetchUrlUrl = () => {
 
 
@@ -799,36 +940,36 @@ export const useParseJobImage = <TError = ErrorType<ApiError>,
       return useMutation(getParseJobImageMutationOptions(options));
     }
 
-export const getGenerateKitUrl = () => {
+export const getCreateJobUrl = () => {
 
 
 
 
-  return `/api/jobs/generate`
+  return `/api/jobs/create`
 }
 
 /**
- * @summary Generate outreach kit (streams SSE cold outreach text, resolves to saved Job)
+ * @summary Create a job from raw input (link or pasted text), parsing company/role via AI
  */
-export const generateKit = async (kitInput: KitInput, options?: RequestInit): Promise<Job> => {
+export const createJob = async (createJobInput: CreateJobInput, options?: RequestInit): Promise<Job> => {
 
-  return customFetch<Job>(getGenerateKitUrl(),
+  return customFetch<Job>(getCreateJobUrl(),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(kitInput)
+    body: JSON.stringify(createJobInput)
   }
 );}
 
 
 
 
-export const getGenerateKitMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateKit>>, TError,{data: BodyType<KitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof generateKit>>, TError,{data: BodyType<KitInput>}, TContext> => {
+export const getCreateJobMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createJob>>, TError,{data: BodyType<CreateJobInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createJob>>, TError,{data: BodyType<CreateJobInput>}, TContext> => {
 
-const mutationKey = ['generateKit'];
+const mutationKey = ['createJob'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
       options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
       options
@@ -838,10 +979,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateKit>>, {data: BodyType<KitInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createJob>>, {data: BodyType<CreateJobInput>}> = (props) => {
           const {data} = props ?? {};
 
-          return  generateKit(data,requestOptions)
+          return  createJob(data,requestOptions)
         }
 
 
@@ -851,22 +992,22 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
   return  { mutationFn, ...mutationOptions }}
 
-    export type GenerateKitMutationResult = NonNullable<Awaited<ReturnType<typeof generateKit>>>
-    export type GenerateKitMutationBody = BodyType<KitInput>
-    export type GenerateKitMutationError = ErrorType<unknown>
+    export type CreateJobMutationResult = NonNullable<Awaited<ReturnType<typeof createJob>>>
+    export type CreateJobMutationBody = BodyType<CreateJobInput>
+    export type CreateJobMutationError = ErrorType<ApiError>
 
     /**
- * @summary Generate outreach kit (streams SSE cold outreach text, resolves to saved Job)
+ * @summary Create a job from raw input (link or pasted text), parsing company/role via AI
  */
-export const useGenerateKit = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateKit>>, TError,{data: BodyType<KitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+export const useCreateJob = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createJob>>, TError,{data: BodyType<CreateJobInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
-        Awaited<ReturnType<typeof generateKit>>,
+        Awaited<ReturnType<typeof createJob>>,
         TError,
-        {data: BodyType<KitInput>},
+        {data: BodyType<CreateJobInput>},
         TContext
       > => {
-      return useMutation(getGenerateKitMutationOptions(options));
+      return useMutation(getCreateJobMutationOptions(options));
     }
 
 export const getQuickCreateJobUrl = () => {
@@ -1449,75 +1590,5 @@ export const useSendTestPush = <TError = ErrorType<ApiError>,
         TContext
       > => {
       return useMutation(getSendTestPushMutationOptions(options));
-    }
-
-export const getCreateCheckoutSessionUrl = () => {
-
-
-
-
-  return `/api/subscription/checkout`
-}
-
-/**
- * @summary Create a Dodo Payments checkout session for the current session
- */
-export const createCheckoutSession = async ( options?: RequestInit): Promise<CheckoutSession> => {
-
-  return customFetch<CheckoutSession>(getCreateCheckoutSessionUrl(),
-  {
-    ...options,
-    method: 'POST'
-
-
-  }
-);}
-
-
-
-
-export const getCreateCheckoutSessionMutationOptions = <TError = ErrorType<ApiError>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCheckoutSession>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createCheckoutSession>>, TError,void, TContext> => {
-
-const mutationKey = ['createCheckoutSession'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCheckoutSession>>, void> = () => {
-
-
-          return  createCheckoutSession(requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type CreateCheckoutSessionMutationResult = NonNullable<Awaited<ReturnType<typeof createCheckoutSession>>>
-
-    export type CreateCheckoutSessionMutationError = ErrorType<ApiError>
-
-    /**
- * @summary Create a Dodo Payments checkout session for the current session
- */
-export const useCreateCheckoutSession = <TError = ErrorType<ApiError>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCheckoutSession>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof createCheckoutSession>>,
-        TError,
-        void,
-        TContext
-      > => {
-      return useMutation(getCreateCheckoutSessionMutationOptions(options));
     }
 

@@ -11,10 +11,7 @@ export type QuickCreateInputStatus = typeof QuickCreateInputStatus[keyof typeof 
 
 export const QuickCreateInputStatus = {
   new: 'new',
-  outreach: 'outreach',
   in_progress: 'in_progress',
   applied: 'applied',
-  following_up: 'following_up',
-  done: 'done',
   passed: 'passed',
 } as const;

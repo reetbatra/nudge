@@ -29,6 +29,11 @@ export const jobsTable = pgTable("jobs", {
   isPublic: boolean("is_public").notNull().default(false),
   jobTrack: text("job_track").notNull().default("other"),
   snoozedUntil: timestamp("snoozed_until"),
+  jobUrl: text("job_url"),
+  referralDone: boolean("referral_done").notNull().default(false),
+  referralNote: text("referral_note"),
+  resumeDone: boolean("resume_done").notNull().default(false),
+  appliedAt: timestamp("applied_at"),
 });
 
 export const insertJobSchema = createInsertSchema(jobsTable).omit({

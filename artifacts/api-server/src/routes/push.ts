@@ -96,7 +96,7 @@ router.post("/push/test", async (req: Request, res: Response) => {
     const payload: PushPayload = {
       title: "Nudge notifications are working",
       body: "You'll get a nudge here when there's something worth acting on.",
-      url: "/today",
+      url: "/",
     };
 
     const webpush = getWebPush();

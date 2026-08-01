@@ -5,10 +5,7 @@
  * Nudge API — job opportunity activation kit
  * OpenAPI spec version: 0.1.0
  */
-import type { JobActionType } from './jobActionType';
 import type { JobJobTrack } from './jobJobTrack';
-import type { JobReferralStatus } from './jobReferralStatus';
-import type { JobSourcePlatform } from './jobSourcePlatform';
 import type { JobStatus } from './jobStatus';
 
 export interface Job {
@@ -17,28 +14,29 @@ export interface Job {
   /** @nullable */
   rawInput?: string | null;
   /** @nullable */
-  sourcePlatform?: JobSourcePlatform;
-  /** @nullable */
   sentBy?: string | null;
   /** @nullable */
   senderContext?: string | null;
   company: string;
   role: string;
-  actionType: JobActionType;
-  /** @nullable */
+  /**
+     * Link to the job posting / application page
+     * @nullable
+     */
+  jobUrl?: string | null;
+  /**
+     * Who to ask for a referral, if known
+     * @nullable
+     */
   contactPerson?: string | null;
-  coldOutreach: string;
+  referralDone: boolean;
   /** @nullable */
-  referralAsk?: string | null;
-  resumeTodo: string;
+  referralNote?: string | null;
+  resumeDone: boolean;
+  /** @nullable */
+  appliedAt?: Date | null;
   followUpDate: Date;
-  /** @nullable */
-  followUpEmail?: string | null;
-  /** @nullable */
-  emailSentAt?: Date | null;
   status: JobStatus;
-  /** @nullable */
-  referralStatus?: JobReferralStatus;
   isArchived?: boolean;
   /** @nullable */
   archiveReason?: string | null;

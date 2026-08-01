@@ -30,7 +30,11 @@ vi.mock("@workspace/db/schema", () => ({
 vi.mock("drizzle-orm", () => ({
   eq: vi.fn().mockReturnValue({ type: "eq" }),
   and: vi.fn().mockReturnValue({ type: "and" }),
+  or: vi.fn().mockReturnValue({ type: "or" }),
   sql: vi.fn().mockReturnValue({ type: "sql" }),
+  isNull: vi.fn().mockReturnValue({ type: "isNull" }),
+  isNotNull: vi.fn().mockReturnValue({ type: "isNotNull" }),
+  lte: vi.fn().mockReturnValue({ type: "lte" }),
 }));
 
 import app from "../../app";
@@ -50,21 +54,24 @@ const makeJob = (overrides: Partial<Record<string, unknown>> = {}) => ({
   sessionId: MOCK_SESSION_ID,
   createdAt: new Date(),
   rawInput: "https://linkedin.com/jobs/view/senior-devrel-dodo-payments",
-  sourcePlatform: "linkedin",
   sentBy: "Harkirat",
   senderContext: "thought you'd be perfect",
   company: "Dodo Payments",
   role: "Senior DevRel",
-  actionType: "apply",
+  jobUrl: "https://linkedin.com/jobs/view/senior-devrel-dodo-payments",
   contactPerson: null,
-  coldOutreach: "Subject: Senior DevRel at Dodo Payments\n\nHi team...",
-  referralAsk: null,
-  resumeTodo: "• Highlight developer relations experience\n• Showcase API docs you've written",
+  referralDone: false,
+  referralNote: null,
+  resumeDone: false,
+  appliedAt: null,
   followUpDate: new Date(Date.now() + 7 * 86400000),
-  followUpEmail: null,
-  emailSentAt: null,
   status: "new",
+  isArchived: false,
+  archiveReason: null,
+  archiveNote: null,
   isDemo: false,
+  jobTrack: "devrel",
+  snoozedUntil: null,
   ...overrides,
 });
 
@@ -79,7 +86,11 @@ function makeSelectChain(resultsByCall: unknown[][]) {
       return Promise.resolve(result);
     }),
     groupBy: vi.fn().mockReturnThis(),
-    orderBy: vi.fn().mockReturnThis(),
+    orderBy: vi.fn().mockImplementation(() => {
+      const result = resultsByCall[callIndex] ?? [];
+      callIndex++;
+      return Promise.resolve(result);
+    }),
   };
 }
 
@@ -98,26 +109,11 @@ function makeInsertChain(returning: unknown[]) {
   };
 }
 
-function makeAsyncSSEStream(chunks: string[]) {
-  return {
-    [Symbol.asyncIterator]: async function* () {
-      for (const chunk of chunks) {
-        yield { choices: [{ delta: { content: chunk } }] };
-      }
-    },
-  };
+function aiTextResponse(content: string) {
+  return { choices: [{ message: { content } }] };
 }
 
-function setupGenerate(session: ReturnType<typeof makeSession>, job: ReturnType<typeof makeJob>) {
-  mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
-  const updateChain = makeUpdateChain([session]);
-  mockDbUpdate.mockReturnValue(updateChain);
-  const insertChain = makeInsertChain([job]);
-  mockDbInsert.mockReturnValue(insertChain);
-  return { updateChain, insertChain };
-}
-
-describe("POST /api/jobs/generate — valid LinkedIn job URL flow", () => {
+describe("POST /api/jobs/create — valid flow", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env["ANTHROPIC_API_KEY"] = "valid-test-key";
@@ -127,139 +123,105 @@ describe("POST /api/jobs/generate — valid LinkedIn job URL flow", () => {
     delete process.env["ANTHROPIC_API_KEY"];
   });
 
-  it("streams cold outreach chunks, saves job to DB, and returns job id in final SSE event", async () => {
+  it("uses preParsed metadata without calling the AI, saves job, and returns it as JSON", async () => {
     const session = makeSession();
     const job = makeJob();
-    setupGenerate(session, job);
-
-    let callCount = 0;
-    mockOpenAICreate.mockImplementation(async () => {
-      callCount++;
-      if (callCount === 1) {
-        return makeAsyncSSEStream(["Subject: Senior DevRel\n\n", "Hi team, "]);
-      }
-      return {
-        choices: [{ message: { content: "• Highlight DevRel experience" } }],
-      };
-    });
+    mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
+    mockDbUpdate.mockReturnValue(makeUpdateChain([session]));
+    mockDbInsert.mockReturnValue(makeInsertChain([job]));
 
     const res = await request(app)
-      .post("/api/jobs/generate")
+      .post("/api/jobs/create")
       .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
       .send({
         rawInput: "https://linkedin.com/jobs/view/senior-devrel-dodo-payments",
         sentBy: "Harkirat",
         senderContext: "thought you'd be perfect",
-        parsed: {
-          company: "Dodo Payments",
-          role: "Senior DevRel",
-          actionType: "apply",
-          contactPerson: null,
-          sourcePlatform: "linkedin",
-        },
+        parsed: { company: "Dodo Payments", role: "Senior DevRel", contactPerson: null, jobTrack: "devrel" },
       });
 
     expect(res.status).toBe(200);
-    expect(res.headers["content-type"]).toMatch(/text\/event-stream/);
-
-    const lines = res.text.split("\n").filter((l) => l.startsWith("data: "));
-    const chunkLines = lines.filter((l) => l.includes('"chunk"'));
-    const jobLine = lines.find((l) => l.includes('"job"'));
-    const doneLine = lines.find((l) => l === "data: [DONE]");
-
-    expect(chunkLines.length).toBeGreaterThan(0);
-    expect(jobLine).toBeDefined();
-    expect(doneLine).toBeDefined();
-
-    const jobEvent = JSON.parse(jobLine!.slice(6)) as { job: { id: string } };
-    expect(jobEvent.job.id).toBe("job-abc-123");
-
-    expect(mockOpenAICreate).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("POST /api/jobs/generate — missing or invalid API key", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    delete process.env["BYNARA_API_KEY"];
-    delete process.env["ANTHROPIC_API_KEY"];
-    delete process.env["OPENAI_API_KEY"];
-  });
-
-  it("returns 500 with a clear error message when no API key is configured", async () => {
-    const session = makeSession();
-    mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
-    mockDbUpdate.mockReturnValue(makeUpdateChain([session]));
-
-    const res = await request(app)
-      .post("/api/jobs/generate")
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({
-        rawInput: "Software Engineer at Stripe",
-        parsed: {
-          company: "Stripe",
-          role: "Software Engineer",
-          actionType: "apply",
-          contactPerson: null,
-          sourcePlatform: "text",
-        },
-      });
-
-    expect(res.status).toBe(500);
-    expect(res.body.error).toMatch(/No AI API key configured/i);
+    expect(res.body.id).toBe("job-abc-123");
+    expect(res.body.company).toBe("Dodo Payments");
+    expect(res.body.status).toBe("new");
+    expect(res.body.referralDone).toBe(false);
+    expect(res.body.resumeDone).toBe(false);
+    expect(res.body.appliedAt).toBe(null);
     expect(mockOpenAICreate).not.toHaveBeenCalled();
   });
 
-  it("emits SSE error event with unauthorized message when API key is invalid (401)", async () => {
-    process.env["ANTHROPIC_API_KEY"] = "bad-key";
-
+  it("parses raw content via AI when no preParsed metadata is given", async () => {
     const session = makeSession();
+    const job = makeJob({ company: "Stripe", role: "Software Engineer" });
     mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
     mockDbUpdate.mockReturnValue(makeUpdateChain([session]));
+    mockDbInsert.mockReturnValue(makeInsertChain([job]));
 
-    const authErr = new Error("401 Unauthorized: invalid api key");
-    mockOpenAICreate.mockRejectedValue(authErr);
+    mockOpenAICreate.mockResolvedValue(
+      aiTextResponse(JSON.stringify({ company: "Stripe", role: "Software Engineer", contactPerson: null, jobTrack: "other" }))
+    );
 
     const res = await request(app)
-      .post("/api/jobs/generate")
+      .post("/api/jobs/create")
       .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({
-        rawInput: "Product Manager at Acme",
-        parsed: {
-          company: "Acme",
-          role: "Product Manager",
-          actionType: "apply",
-          contactPerson: null,
-          sourcePlatform: "text",
-        },
-      });
+      .send({ rawInput: "Software Engineer role at Stripe, apply here: https://stripe.com/jobs/123" });
 
     expect(res.status).toBe(200);
-    const errorLines = res.text
-      .split("\n")
-      .filter((l) => l.startsWith("data: ") && l.includes('"error"'));
-    expect(errorLines.length).toBeGreaterThan(0);
-    const event = JSON.parse(errorLines[0].slice(6)) as { error: string };
-    expect(event.error).toMatch(/invalid or unauthorized/i);
+    expect(res.body.company).toBe("Stripe");
+    expect(mockOpenAICreate).toHaveBeenCalledTimes(1);
+  });
 
+  it("returns 400 when rawInput is missing or empty", async () => {
+    const session = makeSession();
+    mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
+
+    const res = await request(app)
+      .post("/api/jobs/create")
+      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .send({});
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/rawInput is required/i);
+  });
+
+  it("returns 500 with a clear error message when no API key is configured", async () => {
     delete process.env["ANTHROPIC_API_KEY"];
+    const session = makeSession();
+    mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
+
+    const res = await request(app)
+      .post("/api/jobs/create")
+      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .send({ rawInput: "Some job posting text" });
+
+    expect(res.status).toBe(500);
+    expect(res.body.error).toMatch(/No AI API key configured/i);
+  });
+
+  it("returns 422 when AI cannot identify a company or role", async () => {
+    const session = makeSession();
+    mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
+    mockOpenAICreate.mockResolvedValue(aiTextResponse("not valid json at all"));
+
+    const res = await request(app)
+      .post("/api/jobs/create")
+      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .send({ rawInput: "totally ambiguous text with no company or role" });
+
+    expect(res.status).toBe(422);
+    expect(res.body.error).toMatch(/could not parse/i);
   });
 });
 
-describe("PATCH /api/jobs/:id — status update reflected on Board", () => {
+describe("PATCH /api/jobs/:id — pipeline step updates", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env["ANTHROPIC_API_KEY"] = "valid-test-key";
   });
 
-  afterEach(() => {
-    delete process.env["ANTHROPIC_API_KEY"];
-  });
-
-  it("updates job status to 'applied' and returns updated job", async () => {
+  it("marking referralDone true awards points and derives status to in_progress", async () => {
     const session = makeSession();
-    const existingJob = makeJob({ status: "new" });
-    const updatedJob = makeJob({ status: "applied" });
+    const existingJob = makeJob({ referralDone: false, resumeDone: false, status: "new" });
+    const updatedJob = makeJob({ referralDone: true, status: "in_progress" });
 
     mockDbSelect.mockReturnValue(makeSelectChain([[session], [existingJob]]));
     const updateChain = makeUpdateChain([updatedJob]);
@@ -268,20 +230,20 @@ describe("PATCH /api/jobs/:id — status update reflected on Board", () => {
     const res = await request(app)
       .patch(`/api/jobs/${existingJob.id}`)
       .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({ status: "applied" });
+      .send({ referralDone: true });
 
     expect(res.status).toBe(200);
-    expect(res.body.status).toBe("applied");
-    expect(res.body.id).toBe(existingJob.id);
+    expect(res.body.referralDone).toBe(true);
+    expect(res.body.status).toBe("in_progress");
     expect(updateChain.set).toHaveBeenCalledWith(
-      expect.objectContaining({ status: "applied" })
+      expect.objectContaining({ referralDone: true, status: "in_progress" })
     );
   });
 
-  it("updates resumeTodo for inline editing on kit page", async () => {
+  it("marking applied true stamps appliedAt and sets status to applied", async () => {
     const session = makeSession();
-    const existingJob = makeJob({ resumeTodo: "• Old todo" });
-    const updatedJob = makeJob({ resumeTodo: "• Updated todo\n• New item" });
+    const existingJob = makeJob({ appliedAt: null, status: "in_progress", referralDone: true });
+    const updatedJob = makeJob({ appliedAt: new Date(), status: "applied", referralDone: true });
 
     mockDbSelect.mockReturnValue(makeSelectChain([[session], [existingJob]]));
     const updateChain = makeUpdateChain([updatedJob]);
@@ -290,12 +252,55 @@ describe("PATCH /api/jobs/:id — status update reflected on Board", () => {
     const res = await request(app)
       .patch(`/api/jobs/${existingJob.id}`)
       .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({ resumeTodo: "• Updated todo\n• New item" });
+      .send({ applied: true });
 
     expect(res.status).toBe(200);
-    expect(res.body.resumeTodo).toBe("• Updated todo\n• New item");
+    expect(res.body.status).toBe("applied");
     expect(updateChain.set).toHaveBeenCalledWith(
-      expect.objectContaining({ resumeTodo: "• Updated todo\n• New item" })
+      expect.objectContaining({ status: "applied" })
+    );
+    const setArg = updateChain.set.mock.calls[0][0];
+    expect(setArg.appliedAt).toBeInstanceOf(Date);
+  });
+
+  it("un-applying clears appliedAt and falls back to in_progress when a step is done", async () => {
+    const session = makeSession();
+    const existingJob = makeJob({ appliedAt: new Date(), status: "applied", resumeDone: true });
+    const updatedJob = makeJob({ appliedAt: null, status: "in_progress", resumeDone: true });
+
+    mockDbSelect.mockReturnValue(makeSelectChain([[session], [existingJob]]));
+    const updateChain = makeUpdateChain([updatedJob]);
+    mockDbUpdate.mockReturnValue(updateChain);
+
+    const res = await request(app)
+      .patch(`/api/jobs/${existingJob.id}`)
+      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .send({ applied: false });
+
+    expect(res.status).toBe(200);
+    expect(updateChain.set).toHaveBeenCalledWith(
+      expect.objectContaining({ appliedAt: null, status: "in_progress" })
+    );
+  });
+
+  it("an explicit status override takes precedence over derived status", async () => {
+    const session = makeSession();
+    const existingJob = makeJob({ status: "new" });
+    const updatedJob = makeJob({ status: "passed" });
+
+    mockDbSelect.mockReturnValue(makeSelectChain([[session], [existingJob]]));
+    const updateChain = makeUpdateChain([updatedJob]);
+    mockDbUpdate.mockReturnValue(updateChain);
+
+    const res = await request(app)
+      .patch(`/api/jobs/${existingJob.id}`)
+      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .send({ status: "passed" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("passed");
+    expect(updateChain.set).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "passed" })
     );
   });
 
@@ -306,64 +311,9 @@ describe("PATCH /api/jobs/:id — status update reflected on Board", () => {
     const res = await request(app)
       .patch("/api/jobs/nonexistent-job-id")
       .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({ status: "applied" });
+      .send({ applied: true });
 
     expect(res.status).toBe(404);
     expect(res.body.error).toMatch(/job not found/i);
-  });
-});
-
-describe("POST /api/jobs/generate — malformed input and AI errors", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    process.env["ANTHROPIC_API_KEY"] = "valid-test-key";
-  });
-
-  afterEach(() => {
-    delete process.env["ANTHROPIC_API_KEY"];
-  });
-
-  it("returns 400 when rawInput is missing or empty", async () => {
-    const session = makeSession();
-    mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
-
-    const res = await request(app)
-      .post("/api/jobs/generate")
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({});
-
-    expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/rawInput is required/i);
-  });
-
-  it("emits SSE error event with rate limit message when AI returns 429", async () => {
-    const session = makeSession();
-    mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
-    mockDbUpdate.mockReturnValue(makeUpdateChain([session]));
-
-    const rateLimitErr = new Error("429 Too Many Requests: rate limit exceeded");
-    mockOpenAICreate.mockRejectedValue(rateLimitErr);
-
-    const res = await request(app)
-      .post("/api/jobs/generate")
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({
-        rawInput: "Some job opportunity",
-        parsed: {
-          company: "Acme",
-          role: "Engineer",
-          actionType: "apply",
-          contactPerson: null,
-          sourcePlatform: "text",
-        },
-      });
-
-    expect(res.status).toBe(200);
-    const errorLines = res.text
-      .split("\n")
-      .filter((l) => l.startsWith("data: ") && l.includes('"error"'));
-    expect(errorLines.length).toBeGreaterThan(0);
-    const event = JSON.parse(errorLines[0].slice(6)) as { error: string };
-    expect(event.error).toMatch(/rate limit/i);
   });
 });

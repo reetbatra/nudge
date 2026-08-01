@@ -1,8 +1,9 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { db } from "@workspace/db";
 import { jobsTable, pushSubscriptionsTable } from "@workspace/db/schema";
-import { and, eq, lte, ne, or, isNull } from "drizzle-orm";
+import { and, eq, lte, or, isNull, isNotNull } from "drizzle-orm";
 import { getWebPush, isPushConfigured, isExpiredSubscriptionError, type PushPayload } from "../lib/push";
+import { prioritizeJobs } from "../lib/jobPriority";
 
 const router: IRouter = Router();
 
@@ -25,8 +26,8 @@ function buildPayload(params: {
     const followUpNote = followUps.length > 0 ? ` +${followUps.length} follow-up${followUps.length > 1 ? "s" : ""} due` : "";
     return {
       title: `Today: ${todayJob.role} at ${todayJob.company}`,
-      body: `One nudge, that's all — open the kit and send it.${followUpNote}`,
-      url: `/kit/${todayJob.id}`,
+      body: `One nudge, that's all — get the next step done.${followUpNote}`,
+      url: `/job/${todayJob.id}`,
     };
   }
 
@@ -68,9 +69,10 @@ router.get("/cron/daily-nudge", async (req: Request, res: Response) => {
     const openJobs = await db
       .select()
       .from(jobsTable)
-      .where(and(scopeFilter, eq(jobsTable.isArchived, false), eq(jobsTable.status, "new"), notSnoozed))
+      .where(and(scopeFilter, eq(jobsTable.isArchived, false), isNull(jobsTable.appliedAt), notSnoozed))
       .orderBy(jobsTable.createdAt);
 
+    // Follow-ups: already-applied jobs whose follow-up date has arrived.
     const followUps = await db
       .select()
       .from(jobsTable)
@@ -78,10 +80,8 @@ router.get("/cron/daily-nudge", async (req: Request, res: Response) => {
         and(
           scopeFilter,
           eq(jobsTable.isArchived, false),
+          isNotNull(jobsTable.appliedAt),
           lte(jobsTable.followUpDate, now),
-          ne(jobsTable.status, "new"),
-          ne(jobsTable.status, "done"),
-          ne(jobsTable.status, "passed"),
           notSnoozed,
         ),
       );
@@ -91,13 +91,7 @@ router.get("/cron/daily-nudge", async (req: Request, res: Response) => {
       return;
     }
 
-    const prioritized = [...openJobs].sort((a, b) => {
-      const aFriend = a.sentBy ? 1 : 0;
-      const bFriend = b.sentBy ? 1 : 0;
-      if (aFriend !== bFriend) return bFriend - aFriend;
-      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-    });
-    const todayJob = prioritized[0];
+    const todayJob = prioritizeJobs(openJobs)[0];
 
     const appUrl = (process.env["NUDGE_APP_URL"] || "https://nudge.reetbatra.com").replace(/\/$/, "");
     const payload = buildPayload({ todayJob, followUps });

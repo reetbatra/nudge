@@ -5,15 +5,14 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Menu } from "lucide-react";
 import { PointsBadge } from "@/components/PointsBadge";
 import { NotificationSetup } from "@/components/NotificationSetup";
-import { UpgradeButton } from "@/components/UpgradeButton";
 
 export function Header() {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navItems = [
-    { href: "/", label: "Dump" },
-    { href: "/today", label: "Today" },
+    { href: "/", label: "Today" },
+    { href: "/dump", label: "Add Job" },
     { href: "/board", label: "Board" },
   ];
 
@@ -43,7 +42,6 @@ export function Header() {
 
         <div className="flex items-center gap-1.5 sm:gap-2">
           <PointsBadge />
-          <UpgradeButton />
           <NotificationSetup />
 
           {/* Mobile hamburger */}

@@ -5,12 +5,13 @@ import {
   useGetBoardStats,
   useUpdateJob,
   useQuickCreateJob,
+  useArchiveSearch,
   getListJobsQueryKey,
   getGetBoardStatsQueryKey,
   getGetSessionQueryKey,
+  getGetTodaysNudgeQueryKey,
   JobStatus,
   Job,
-  JobUpdate,
 } from "@workspace/api-client-react";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,25 +19,28 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import {
   Building2,
   ArrowRight,
-  MessageSquare,
   Send,
-  CircleDot,
-  CheckCircle2,
-  XCircle,
   Plus,
   X,
   AlertCircle,
   Clock,
+  Archive,
+  CheckCircle2,
+  Circle,
 } from "lucide-react";
 import { JobTrackBadge } from "@/components/JobTrack";
 
@@ -50,32 +54,26 @@ function getFollowUpStatus(followUpDate: string | null | undefined): "overdue" |
   return null;
 }
 
+// "passed" jobs are archived (isArchived: true) and GET /jobs only returns
+// non-archived jobs — same convention as archive-search. There's no "Passed"
+// column here because a passed job never comes back from that endpoint to
+// populate one; it just leaves the board, as intended.
 const COLUMNS: { id: JobStatus; label: string }[] = [
-  { id: "new", label: "New" },
-  { id: "outreach", label: "Outreach" },
+  { id: "new", label: "To Apply" },
   { id: "in_progress", label: "In Progress" },
   { id: "applied", label: "Applied" },
-  { id: "following_up", label: "Following Up" },
-  { id: "done", label: "Done" },
 ];
 
-const REFERRAL_CYCLE: Record<string, string> = {
-  requested: "submitted",
-  submitted: "no_response",
-  no_response: "requested",
-};
-
-const REFERRAL_LABELS: Record<string, string> = {
-  requested: "Referral Requested",
-  submitted: "Referral Submitted",
-  no_response: "No Response",
-};
-
-const REFERRAL_ICONS: Record<string, React.ReactNode> = {
-  requested: <CircleDot className="w-3 h-3" />,
-  submitted: <CheckCircle2 className="w-3 h-3" />,
-  no_response: <XCircle className="w-3 h-3" />,
-};
+function StepDot({ done, label }: { done: boolean; label: string }) {
+  return (
+    <span
+      title={label}
+      className={`inline-flex items-center gap-0.5 text-[10px] ${done ? "text-primary" : "text-muted-foreground/40"}`}
+    >
+      {done ? <CheckCircle2 className="w-3 h-3" /> : <Circle className="w-3 h-3" />}
+    </span>
+  );
+}
 
 export default function Board() {
   const queryClient = useQueryClient();
@@ -83,58 +81,20 @@ export default function Board() {
   const { data: stats } = useGetBoardStats();
   const updateJob = useUpdateJob();
   const quickCreate = useQuickCreateJob();
+  const archiveSearch = useArchiveSearch();
 
   const [showCreate, setShowCreate] = useState(false);
-  const [createStatus, setCreateStatus] = useState<JobStatus>("new");
   const [createCompany, setCreateCompany] = useState("");
   const [createRole, setCreateRole] = useState("");
 
-  const handleStatusChange = (jobId: string, newStatus: JobStatus) => {
-    queryClient.setQueryData(
-      getListJobsQueryKey(),
-      (old: Job[] | undefined) => {
-        if (!old) return old;
-        return old.map((j) =>
-          j.id === jobId ? { ...j, status: newStatus } : j
-        );
-      }
-    );
-
-    updateJob.mutate(
-      { id: jobId, data: { status: newStatus } },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
-          queryClient.invalidateQueries({
-            queryKey: getGetBoardStatsQueryKey(),
-          });
-          queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
-        },
-        onError: () => {
-          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
-        },
-      }
-    );
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetBoardStatsQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
+    queryClient.invalidateQueries({ queryKey: getGetTodaysNudgeQueryKey() });
   };
 
-  const handleReferralClick = (job: Job) => {
-    const current = job.referralStatus || "requested";
-    const next = REFERRAL_CYCLE[current] || "requested";
-
-    updateJob.mutate(
-      { id: job.id, data: { referralStatus: next as JobUpdate["referralStatus"] } },
-      {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
-          queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
-          toast({ title: `Referral: ${REFERRAL_LABELS[next]}` });
-        },
-      }
-    );
-  };
-
-  const openCreate = (status: JobStatus) => {
-    setCreateStatus(status);
+  const openCreate = () => {
     setCreateCompany("");
     setCreateRole("");
     setShowCreate(true);
@@ -143,26 +103,35 @@ export default function Board() {
   const handleCreate = () => {
     if (!createCompany.trim() || !createRole.trim()) return;
     quickCreate.mutate(
-      {
-        data: {
-          company: createCompany.trim(),
-          role: createRole.trim(),
-          status: createStatus,
-        },
-      },
+      { data: { company: createCompany.trim(), role: createRole.trim() } },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
-          queryClient.invalidateQueries({
-            queryKey: getGetBoardStatsQueryKey(),
-          });
-          toast({ title: "Card created" });
+          invalidateAll();
+          toast({ title: "Job added" });
           setShowCreate(false);
           setCreateCompany("");
           setCreateRole("");
         },
       }
     );
+  };
+
+  const handleArchiveSearch = () => {
+    archiveSearch.mutate(undefined, {
+      onSuccess: (data) => {
+        invalidateAll();
+        toast({
+          title: "Search archived",
+          description:
+            data.archivedCount > 0
+              ? `${data.archivedCount} job${data.archivedCount === 1 ? "" : "s"} archived — nothing deleted, board's clear for what's next.`
+              : "Board's already clear.",
+        });
+      },
+      onError: () => {
+        toast({ title: "Couldn't archive search", variant: "destructive" });
+      },
+    });
   };
 
   const jobsByStatus = COLUMNS.reduce(
@@ -179,10 +148,10 @@ export default function Board() {
       <div className="mb-4 sm:mb-6 flex items-start sm:items-center justify-between flex-wrap gap-3 sm:gap-4">
         <div>
           <h1 className="text-xl sm:text-3xl font-serif font-bold text-foreground">
-            Activation Board
+            Pipeline
           </h1>
           <p className="text-muted-foreground mt-1 text-sm sm:text-base">
-            Track your job applications and follow-ups.
+            What's yet to apply for, and what's in progress.
           </p>
         </div>
 
@@ -195,16 +164,43 @@ export default function Board() {
             </span>
             <span className="text-[10px] sm:text-xs text-green-600 hidden sm:inline">this month</span>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg bg-blue-50 border border-blue-200">
-            <MessageSquare className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600" />
-            <span className="text-xs sm:text-sm font-semibold text-blue-800">
-              {stats?.outreachThisMonth ?? 0} outreach
-            </span>
-            <span className="text-[10px] sm:text-xs text-blue-600 hidden sm:inline">this month</span>
-          </div>
           <div className="text-xs sm:text-sm font-medium text-muted-foreground">
             Total: <span className="text-foreground">{stats?.total ?? jobs.length ?? 0}</span>
           </div>
+
+          <Button onClick={openCreate} size="sm" className="gap-1.5">
+            <Plus className="w-3.5 h-3.5" />
+            Add job
+          </Button>
+
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="gap-1.5 text-muted-foreground hover:text-foreground"
+              >
+                <Archive className="w-3.5 h-3.5" />
+                Archive search
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Archive this search?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Clears every active card off the board so you can start a fresh search.
+                  Nothing is deleted — archived jobs stay in the database, and your momentum
+                  points carry over untouched.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleArchiveSearch}>
+                  Archive search
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </div>
 
@@ -221,126 +217,68 @@ export default function Board() {
                   {jobsByStatus[col.id].length}
                 </Badge>
               </div>
-              <button
-                onClick={() => openCreate(col.id)}
-                className="p-1 rounded-md hover:bg-primary/10 text-muted-foreground hover:text-primary transition-colors"
-                title="Add card"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
             </div>
 
             <div className="flex flex-col gap-4 overflow-y-auto flex-1 pr-2">
               {jobsByStatus[col.id].map((job) => {
-                const followUpStatus = getFollowUpStatus(job.followUpDate);
+                const followUpStatus = job.appliedAt ? getFollowUpStatus(job.followUpDate) : null;
                 return (
-                  <Card
-                    key={job.id}
-                    className={`shadow-sm transition-colors ${
-                      followUpStatus === "overdue"
-                        ? "border-red-300 hover:border-red-400"
-                        : followUpStatus === "soon"
-                        ? "border-amber-300 hover:border-amber-400"
-                        : "border-border hover:border-primary/30"
-                    }`}
-                  >
-                    <CardHeader className="p-4 pb-2">
-                      <div className="flex justify-between items-start gap-2 mb-2">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] uppercase bg-primary/5 text-primary border-primary/20"
+                  <Link key={job.id} href={`/job/${job.id}`} className="block">
+                    <Card
+                      className={`shadow-sm transition-colors cursor-pointer ${
+                        followUpStatus === "overdue"
+                          ? "border-red-300 hover:border-red-400"
+                          : followUpStatus === "soon"
+                          ? "border-amber-300 hover:border-amber-400"
+                          : "border-border hover:border-primary/30"
+                      }`}
+                    >
+                      <CardHeader className="p-4 pb-2">
+                        <div className="flex justify-between items-start gap-2 mb-2">
+                          <div className="flex items-center gap-2">
+                            <StepDot done={job.referralDone} label="Referral" />
+                            <StepDot done={job.resumeDone} label="Resume" />
+                            <StepDot done={job.appliedAt != null} label="Applied" />
+                          </div>
+                          <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        </div>
+                        <CardTitle className="text-base font-serif leading-tight">
+                          {job.role}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="p-4 pt-0">
+                        <div className="flex items-center justify-between gap-2 mb-3">
+                          <div className="flex items-center text-sm text-muted-foreground">
+                            <Building2 className="w-3.5 h-3.5 mr-1.5 shrink-0" />
+                            {job.company}
+                          </div>
+                          <JobTrackBadge track={job.jobTrack} />
+                        </div>
+                        {followUpStatus && (
+                          <div
+                            className={`flex items-center gap-1.5 text-[10px] font-medium ${
+                              followUpStatus === "overdue" ? "text-red-600" : "text-amber-600"
+                            }`}
                           >
-                            {job.actionType}
-                          </Badge>
-                          {job.referralAsk && job.referralStatus && (
-                            <button
-                              onClick={() => handleReferralClick(job)}
-                              className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer"
-                              title="Click to cycle referral status"
-                            >
-                              {REFERRAL_ICONS[job.referralStatus]}
-                              {REFERRAL_LABELS[job.referralStatus]?.replace(
-                                "Referral ",
-                                ""
-                              )}
-                            </button>
-                          )}
-                          {job.referralAsk && !job.referralStatus && (
-                            <button
-                              onClick={() => handleReferralClick(job)}
-                              className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors cursor-pointer"
-                              title="Click to set referral status"
-                            >
-                              <CircleDot className="w-3 h-3" />
-                              Set status
-                            </button>
-                          )}
-                        </div>
-                        <Link
-                          href={`/kit/${job.id}`}
-                          className="text-muted-foreground hover:text-primary transition-colors"
-                        >
-                          <ArrowRight className="w-4 h-4" />
-                        </Link>
-                      </div>
-                      <CardTitle className="text-base font-serif leading-tight">
-                        {job.role}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4 pt-0">
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                        <div className="flex items-center text-sm text-muted-foreground">
-                          <Building2 className="w-3.5 h-3.5 mr-1.5 shrink-0" />
-                          {job.company}
-                        </div>
-                        <JobTrackBadge track={job.jobTrack} />
-                      </div>
-                      {followUpStatus && (
-                        <div
-                          className={`flex items-center gap-1.5 text-[10px] font-medium mb-3 ${
-                            followUpStatus === "overdue"
-                              ? "text-red-600"
-                              : "text-amber-600"
-                          }`}
-                        >
-                          {followUpStatus === "overdue" ? (
-                            <AlertCircle className="w-3 h-3" />
-                          ) : (
-                            <Clock className="w-3 h-3" />
-                          )}
-                          {followUpStatus === "overdue"
-                            ? "Follow-up overdue"
-                            : "Follow up soon"}
-                        </div>
-                      )}
-                      <Select
-                        value={job.status}
-                        onValueChange={(val) =>
-                          handleStatusChange(job.id, val as JobStatus)
-                        }
-                      >
-                        <SelectTrigger className="h-8 text-xs bg-muted/50 border-none">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {COLUMNS.map((c) => (
-                            <SelectItem key={c.id} value={c.id}>
-                              {c.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </CardContent>
-                  </Card>
+                            {followUpStatus === "overdue" ? (
+                              <AlertCircle className="w-3 h-3" />
+                            ) : (
+                              <Clock className="w-3 h-3" />
+                            )}
+                            {followUpStatus === "overdue" ? "Follow-up overdue" : "Follow up soon"}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  </Link>
                 );
               })}
 
               {jobsByStatus[col.id].length === 0 && (
                 <div className="text-center p-6 border-2 border-dashed border-border/50 rounded-lg text-muted-foreground text-xs">
                   {col.id === "new" ? (
-                    <Link href="/" className="text-primary hover:underline font-medium text-sm">
-                      + Dump your first job
+                    <Link href="/dump" className="text-primary hover:underline font-medium text-sm">
+                      + Add your first job
                     </Link>
                   ) : (
                     "Nothing here yet"
@@ -358,7 +296,7 @@ export default function Board() {
           <div className="bg-background rounded-xl shadow-2xl max-w-md w-full p-4 sm:p-6 border border-border max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-serif font-bold text-foreground">
-                Add card to {COLUMNS.find((c) => c.id === createStatus)?.label}
+                Add job
               </h3>
               <Button
                 variant="ghost"
@@ -390,6 +328,13 @@ export default function Board() {
                   placeholder="e.g. Senior Product Designer"
                 />
               </div>
+              <p className="text-xs text-muted-foreground">
+                Prefer pasting a link instead? Use{" "}
+                <Link href="/dump" className="text-primary hover:underline">
+                  Add a Job
+                </Link>{" "}
+                and we'll fill this in for you.
+              </p>
             </div>
             <div className="flex items-center justify-end gap-3 mt-6">
               <Button variant="outline" onClick={() => setShowCreate(false)}>
@@ -399,7 +344,7 @@ export default function Board() {
                 onClick={handleCreate}
                 disabled={!createCompany.trim() || !createRole.trim() || quickCreate.isPending}
               >
-                {quickCreate.isPending ? "Creating..." : "Create"}
+                {quickCreate.isPending ? "Adding..." : "Add"}
               </Button>
             </div>
           </div>

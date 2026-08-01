@@ -5,22 +5,18 @@
  * Nudge API — job opportunity activation kit
  * OpenAPI spec version: 0.1.0
  */
-import type { QuickCreateInputActionType } from './quickCreateInputActionType';
 import type { QuickCreateInputJobTrack } from './quickCreateInputJobTrack';
 import type { QuickCreateInputStatus } from './quickCreateInputStatus';
 
 export interface QuickCreateInput {
   company: string;
   role: string;
-  actionType?: QuickCreateInputActionType;
+  /** @nullable */
+  jobUrl?: string | null;
   status?: QuickCreateInputStatus;
   /** @nullable */
   contactPerson?: string | null;
   /** @nullable */
   sentBy?: string | null;
-  /** @nullable */
-  coldOutreach?: string | null;
-  /** @nullable */
-  referralAsk?: string | null;
   jobTrack?: QuickCreateInputJobTrack;
 }

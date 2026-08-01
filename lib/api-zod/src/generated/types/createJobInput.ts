@@ -7,8 +7,10 @@
  */
 import type { ParsedJob } from './parsedJob';
 
-export interface KitInput {
+export interface CreateJobInput {
   rawInput: string;
+  /** @nullable */
+  jobUrl?: string | null;
   /** @nullable */
   sentBy?: string | null;
   /** @nullable */
