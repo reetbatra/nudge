@@ -28,6 +28,8 @@ import {
   Check,
   X,
   CheckCircle2,
+  XCircle,
+  RotateCcw,
 } from "lucide-react";
 import { format } from "date-fns";
 import { JobTrackBadge } from "@/components/JobTrack";
@@ -157,6 +159,9 @@ export default function JobDetail() {
     setEditingNote(false);
   };
 
+  const handleMarkRejected = () => patch({ status: "rejected" }, "Marked as Rejected");
+  const handleUnreject = () => patch({ status: "applied" }, "Moved back to Applied");
+
   const handlePass = () => {
     const defaultMessage = passMessage || undefined;
     passJob.mutate(
@@ -180,10 +185,16 @@ export default function JobDetail() {
               {job.role}
             </h1>
             <JobTrackBadge track={job.jobTrack} />
-            {job.appliedAt && (
-              <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 gap-1">
-                <CheckCircle2 className="w-3 h-3" /> Applied
+            {job.status === "rejected" ? (
+              <Badge variant="secondary" className="bg-destructive/10 text-destructive border-destructive/20 gap-1">
+                <XCircle className="w-3 h-3" /> Rejected
               </Badge>
+            ) : (
+              job.appliedAt && (
+                <Badge variant="secondary" className="bg-primary/10 text-primary border-primary/20 gap-1">
+                  <CheckCircle2 className="w-3 h-3" /> Applied
+                </Badge>
+              )
             )}
           </div>
           <div className="text-lg text-muted-foreground flex items-center gap-2">
@@ -198,15 +209,39 @@ export default function JobDetail() {
           )}
         </div>
 
-        <Button
-          variant="outline"
-          onClick={() => setShowPass(true)}
-          disabled={passJob.isPending || job.isArchived}
-          className="gap-2 border-destructive/30 text-destructive hover:bg-destructive/5 w-full md:w-auto shrink-0"
-        >
-          <X className="w-4 h-4" />
-          Not for Me
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-2 w-full md:w-auto shrink-0">
+          {job.appliedAt && job.status !== "rejected" && (
+            <Button
+              variant="outline"
+              onClick={handleMarkRejected}
+              disabled={updateJob.isPending}
+              className="gap-2 border-amber-300 text-amber-700 hover:bg-amber-50 w-full sm:w-auto"
+            >
+              <XCircle className="w-4 h-4" />
+              Rejected
+            </Button>
+          )}
+          {job.status === "rejected" && (
+            <Button
+              variant="outline"
+              onClick={handleUnreject}
+              disabled={updateJob.isPending}
+              className="gap-2 w-full sm:w-auto"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Move Back to Applied
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            onClick={() => setShowPass(true)}
+            disabled={passJob.isPending || job.isArchived}
+            className="gap-2 border-destructive/30 text-destructive hover:bg-destructive/5 w-full sm:w-auto"
+          >
+            <X className="w-4 h-4" />
+            Not for Me
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:gap-5">

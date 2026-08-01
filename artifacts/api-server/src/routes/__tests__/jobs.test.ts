@@ -304,6 +304,47 @@ describe("PATCH /api/jobs/:id — pipeline step updates", () => {
     );
   });
 
+  it("dragging a card straight to Rejected stamps appliedAt if not already applied", async () => {
+    const session = makeSession();
+    const existingJob = makeJob({ appliedAt: null, status: "in_progress" });
+    const updatedJob = makeJob({ appliedAt: new Date(), status: "rejected" });
+
+    mockDbSelect.mockReturnValue(makeSelectChain([[session], [existingJob]]));
+    const updateChain = makeUpdateChain([updatedJob]);
+    mockDbUpdate.mockReturnValue(updateChain);
+
+    const res = await request(app)
+      .patch(`/api/jobs/${existingJob.id}`)
+      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .send({ status: "rejected" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("rejected");
+    const setArg = updateChain.set.mock.calls[0][0];
+    expect(setArg.status).toBe("rejected");
+    expect(setArg.appliedAt).toBeInstanceOf(Date);
+  });
+
+  it("dragging a card out of Rejected back to In Progress clears appliedAt", async () => {
+    const session = makeSession();
+    const existingJob = makeJob({ appliedAt: new Date(), status: "rejected" });
+    const updatedJob = makeJob({ appliedAt: null, status: "in_progress" });
+
+    mockDbSelect.mockReturnValue(makeSelectChain([[session], [existingJob]]));
+    const updateChain = makeUpdateChain([updatedJob]);
+    mockDbUpdate.mockReturnValue(updateChain);
+
+    const res = await request(app)
+      .patch(`/api/jobs/${existingJob.id}`)
+      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .send({ status: "in_progress" });
+
+    expect(res.status).toBe(200);
+    expect(updateChain.set).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "in_progress", appliedAt: null })
+    );
+  });
+
   it("returns 404 when job does not belong to the current session", async () => {
     const session = makeSession();
     mockDbSelect.mockReturnValue(makeSelectChain([[session], []]));

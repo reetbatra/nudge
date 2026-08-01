@@ -13,6 +13,20 @@ import {
   JobStatus,
   Job,
 } from "@workspace/api-client-react";
+import { useLocation } from "wouter";
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  useDraggable,
+  useDroppable,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { CSS } from "@dnd-kit/utilities";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -32,7 +46,6 @@ import {
 import { toast } from "@/hooks/use-toast";
 import {
   Building2,
-  ArrowRight,
   Send,
   Plus,
   X,
@@ -41,6 +54,7 @@ import {
   Archive,
   CheckCircle2,
   Circle,
+  GripVertical,
 } from "lucide-react";
 import { JobTrackBadge } from "@/components/JobTrack";
 
@@ -57,11 +71,13 @@ function getFollowUpStatus(followUpDate: string | null | undefined): "overdue" |
 // "passed" jobs are archived (isArchived: true) and GET /jobs only returns
 // non-archived jobs — same convention as archive-search. There's no "Passed"
 // column here because a passed job never comes back from that endpoint to
-// populate one; it just leaves the board, as intended.
+// populate one; it just leaves the board, as intended. "Rejected" is
+// different: it stays visible (not archived) since the user wants to see it.
 const COLUMNS: { id: JobStatus; label: string }[] = [
   { id: "new", label: "To Apply" },
   { id: "in_progress", label: "In Progress" },
   { id: "applied", label: "Applied" },
+  { id: "rejected", label: "Rejected" },
 ];
 
 function StepDot({ done, label }: { done: boolean; label: string }) {
@@ -72,6 +88,106 @@ function StepDot({ done, label }: { done: boolean; label: string }) {
     >
       {done ? <CheckCircle2 className="w-3 h-3" /> : <Circle className="w-3 h-3" />}
     </span>
+  );
+}
+
+function JobCardContent({ job }: { job: Job }) {
+  const followUpStatus = job.appliedAt ? getFollowUpStatus(job.followUpDate) : null;
+  return (
+    <>
+      <CardHeader className="p-4 pb-2">
+        <div className="flex justify-between items-start gap-2 mb-2">
+          <div className="flex items-center gap-2">
+            <StepDot done={job.referralDone} label="Referral" />
+            <StepDot done={job.resumeDone} label="Resume" />
+            <StepDot done={job.appliedAt != null} label="Applied" />
+          </div>
+          <GripVertical className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />
+        </div>
+        <CardTitle className="text-base font-serif leading-tight">{job.role}</CardTitle>
+      </CardHeader>
+      <CardContent className="p-4 pt-0">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center text-sm text-muted-foreground">
+            <Building2 className="w-3.5 h-3.5 mr-1.5 shrink-0" />
+            {job.company}
+          </div>
+          <JobTrackBadge track={job.jobTrack} />
+        </div>
+        {followUpStatus && (
+          <div
+            className={`flex items-center gap-1.5 text-[10px] font-medium ${
+              followUpStatus === "overdue" ? "text-red-600" : "text-amber-600"
+            }`}
+          >
+            {followUpStatus === "overdue" ? <AlertCircle className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
+            {followUpStatus === "overdue" ? "Follow-up overdue" : "Follow up soon"}
+          </div>
+        )}
+      </CardContent>
+    </>
+  );
+}
+
+function DraggableJobCard({ job }: { job: Job }) {
+  const [, navigate] = useLocation();
+  const followUpStatus = job.appliedAt ? getFollowUpStatus(job.followUpDate) : null;
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: job.id,
+  });
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      onClick={() => navigate(`/job/${job.id}`)}
+      style={{ transform: transform ? CSS.Translate.toString(transform) : undefined }}
+      className={isDragging ? "opacity-30" : ""}
+    >
+      <Card
+        className={`shadow-sm transition-colors cursor-pointer touch-none select-none ${
+          followUpStatus === "overdue"
+            ? "border-red-300 hover:border-red-400"
+            : followUpStatus === "soon"
+            ? "border-amber-300 hover:border-amber-400"
+            : "border-border hover:border-primary/30"
+        }`}
+      >
+        <JobCardContent job={job} />
+      </Card>
+    </div>
+  );
+}
+
+function DroppableColumn({
+  col,
+  count,
+  children,
+}: {
+  col: { id: JobStatus; label: string };
+  count: number;
+  children: React.ReactNode;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: col.id });
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`flex-shrink-0 w-[280px] sm:w-80 flex flex-col rounded-xl p-3 sm:p-4 border transition-colors ${
+        isOver ? "bg-primary/5 border-primary/40" : "bg-muted/30 border-border/50"
+      }`}
+    >
+      <div className="flex items-center justify-between mb-4 px-1">
+        <div className="flex items-center gap-2">
+          <h3 className="font-semibold text-foreground">{col.label}</h3>
+          <Badge variant="secondary" className="bg-background">
+            {count}
+          </Badge>
+        </div>
+      </div>
+      <div className="flex flex-col gap-4 overflow-y-auto flex-1 pr-2 min-h-[80px]">{children}</div>
+    </div>
   );
 }
 
@@ -86,6 +202,12 @@ export default function Board() {
   const [showCreate, setShowCreate] = useState(false);
   const [createCompany, setCreateCompany] = useState("");
   const [createRole, setCreateRole] = useState("");
+  const [activeJob, setActiveJob] = useState<Job | null>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 5 } })
+  );
 
   const invalidateAll = () => {
     queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
@@ -134,6 +256,42 @@ export default function Board() {
     });
   };
 
+  const handleDragStart = (event: DragStartEvent) => {
+    const job = jobs.find((j) => j.id === event.active.id);
+    setActiveJob(job ?? null);
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    setActiveJob(null);
+    const { active, over } = event;
+    if (!over) return;
+
+    const jobId = String(active.id);
+    const newStatus = over.id as JobStatus;
+    const job = jobs.find((j) => j.id === jobId);
+    if (!job || job.status === newStatus) return;
+
+    // Optimistic update — the card should snap into the new column immediately,
+    // not wait on a round trip, or dragging feels laggy and un-Trello-like.
+    queryClient.setQueryData(getListJobsQueryKey(), (old: Job[] | undefined) =>
+      old?.map((j) => (j.id === jobId ? { ...j, status: newStatus } : j))
+    );
+
+    updateJob.mutate(
+      { id: jobId, data: { status: newStatus } },
+      {
+        onSuccess: () => {
+          invalidateAll();
+          toast({ title: `Moved to ${COLUMNS.find((c) => c.id === newStatus)?.label ?? newStatus}` });
+        },
+        onError: () => {
+          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+          toast({ title: "Couldn't move card", variant: "destructive" });
+        },
+      }
+    );
+  };
+
   const jobsByStatus = COLUMNS.reduce(
     (acc, col) => {
       acc[col.id] = jobs.filter((j) => j.status === col.id);
@@ -151,7 +309,7 @@ export default function Board() {
             Pipeline
           </h1>
           <p className="text-muted-foreground mt-1 text-sm sm:text-base">
-            What's yet to apply for, and what's in progress.
+            Drag a card to move it through the pipeline.
           </p>
         </div>
 
@@ -204,75 +362,13 @@ export default function Board() {
         </div>
       </div>
 
-      <div className="flex gap-3 sm:gap-6 overflow-x-auto pb-4 flex-1 -mx-3 px-3 sm:mx-0 sm:px-0">
-        {COLUMNS.map((col) => (
-          <div
-            key={col.id}
-            className="flex-shrink-0 w-[280px] sm:w-80 flex flex-col bg-muted/30 rounded-xl p-3 sm:p-4 border border-border/50"
-          >
-            <div className="flex items-center justify-between mb-4 px-1">
-              <div className="flex items-center gap-2">
-                <h3 className="font-semibold text-foreground">{col.label}</h3>
-                <Badge variant="secondary" className="bg-background">
-                  {jobsByStatus[col.id].length}
-                </Badge>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-4 overflow-y-auto flex-1 pr-2">
-              {jobsByStatus[col.id].map((job) => {
-                const followUpStatus = job.appliedAt ? getFollowUpStatus(job.followUpDate) : null;
-                return (
-                  <Link key={job.id} href={`/job/${job.id}`} className="block">
-                    <Card
-                      className={`shadow-sm transition-colors cursor-pointer ${
-                        followUpStatus === "overdue"
-                          ? "border-red-300 hover:border-red-400"
-                          : followUpStatus === "soon"
-                          ? "border-amber-300 hover:border-amber-400"
-                          : "border-border hover:border-primary/30"
-                      }`}
-                    >
-                      <CardHeader className="p-4 pb-2">
-                        <div className="flex justify-between items-start gap-2 mb-2">
-                          <div className="flex items-center gap-2">
-                            <StepDot done={job.referralDone} label="Referral" />
-                            <StepDot done={job.resumeDone} label="Resume" />
-                            <StepDot done={job.appliedAt != null} label="Applied" />
-                          </div>
-                          <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                        </div>
-                        <CardTitle className="text-base font-serif leading-tight">
-                          {job.role}
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent className="p-4 pt-0">
-                        <div className="flex items-center justify-between gap-2 mb-3">
-                          <div className="flex items-center text-sm text-muted-foreground">
-                            <Building2 className="w-3.5 h-3.5 mr-1.5 shrink-0" />
-                            {job.company}
-                          </div>
-                          <JobTrackBadge track={job.jobTrack} />
-                        </div>
-                        {followUpStatus && (
-                          <div
-                            className={`flex items-center gap-1.5 text-[10px] font-medium ${
-                              followUpStatus === "overdue" ? "text-red-600" : "text-amber-600"
-                            }`}
-                          >
-                            {followUpStatus === "overdue" ? (
-                              <AlertCircle className="w-3 h-3" />
-                            ) : (
-                              <Clock className="w-3 h-3" />
-                            )}
-                            {followUpStatus === "overdue" ? "Follow-up overdue" : "Follow up soon"}
-                          </div>
-                        )}
-                      </CardContent>
-                    </Card>
-                  </Link>
-                );
-              })}
+      <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+        <div className="flex gap-3 sm:gap-6 overflow-x-auto pb-4 flex-1 -mx-3 px-3 sm:mx-0 sm:px-0">
+          {COLUMNS.map((col) => (
+            <DroppableColumn key={col.id} col={col} count={jobsByStatus[col.id].length}>
+              {jobsByStatus[col.id].map((job) => (
+                <DraggableJobCard key={job.id} job={job} />
+              ))}
 
               {jobsByStatus[col.id].length === 0 && (
                 <div className="text-center p-6 border-2 border-dashed border-border/50 rounded-lg text-muted-foreground text-xs">
@@ -285,10 +381,18 @@ export default function Board() {
                   )}
                 </div>
               )}
-            </div>
-          </div>
-        ))}
-      </div>
+            </DroppableColumn>
+          ))}
+        </div>
+
+        <DragOverlay>
+          {activeJob && (
+            <Card className="shadow-lg border-primary/40 w-[260px] sm:w-72 rotate-2">
+              <JobCardContent job={activeJob} />
+            </Card>
+          )}
+        </DragOverlay>
+      </DndContext>
 
       {/* Quick-create dialog */}
       {showCreate && (

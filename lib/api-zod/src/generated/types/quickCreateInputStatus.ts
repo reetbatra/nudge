@@ -13,5 +13,6 @@ export const QuickCreateInputStatus = {
   new: 'new',
   in_progress: 'in_progress',
   applied: 'applied',
+  rejected: 'rejected',
   passed: 'passed',
 } as const;

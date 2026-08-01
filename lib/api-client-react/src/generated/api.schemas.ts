@@ -33,6 +33,7 @@ export const JobStatus = {
   new: 'new',
   in_progress: 'in_progress',
   applied: 'applied',
+  rejected: 'rejected',
   passed: 'passed',
 } as const;
 
@@ -150,6 +151,7 @@ export const JobUpdateStatus = {
   new: 'new',
   in_progress: 'in_progress',
   applied: 'applied',
+  rejected: 'rejected',
   passed: 'passed',
 } as const;
 
@@ -193,6 +195,7 @@ export interface BoardStats {
   new: number;
   in_progress: number;
   applied: number;
+  rejected: number;
   total: number;
   applicationsThisMonth: number;
 }
@@ -204,6 +207,7 @@ export const QuickCreateInputStatus = {
   new: 'new',
   in_progress: 'in_progress',
   applied: 'applied',
+  rejected: 'rejected',
   passed: 'passed',
 } as const;
 

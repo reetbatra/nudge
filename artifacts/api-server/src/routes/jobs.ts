@@ -18,12 +18,16 @@ function normalizeTrack(value: unknown): JobTrack {
   return (JOB_TRACKS as readonly string[]).includes(value as string) ? (value as JobTrack) : "other";
 }
 
-const JOB_STATUSES = ["new", "in_progress", "applied", "passed"] as const;
+const JOB_STATUSES = ["new", "in_progress", "applied", "rejected", "passed"] as const;
 type JobStatusValue = (typeof JOB_STATUSES)[number];
 
 function normalizeStatus(value: unknown): JobStatusValue | null {
   return (JOB_STATUSES as readonly string[]).includes(value as string) ? (value as JobStatusValue) : null;
 }
+
+// Statuses that represent "you applied" — appliedAt gets stamped on entry
+// (if not already set) and cleared on exit, whichever of these two it is.
+const APPLIED_STATUSES = new Set<JobStatusValue>(["applied", "rejected"]);
 
 // Momentum points: cumulative only, never reset or deducted. Streaks punish
 // gaps and create a shame spiral for ADHD users — a number that only ever
@@ -424,7 +428,7 @@ router.get("/jobs/stats", async (req: Request, res: Response) => {
     // "passed" is excluded here on purpose: passed jobs are archived
     // (isArchived: true), and this query filters isArchived: false, so a
     // "passed" counter would always read 0 — not worth exposing.
-    const stats: Record<string, number> = { new: 0, in_progress: 0, applied: 0 };
+    const stats: Record<string, number> = { new: 0, in_progress: 0, applied: 0, rejected: 0 };
     let finalTotal = 0;
 
     for (const row of rows) {
@@ -797,6 +801,20 @@ router.patch("/jobs/:id", async (req: Request, res: Response) => {
     const explicitStatus = normalizeStatus(status);
     if (explicitStatus) {
       updates.status = explicitStatus;
+      // Drag-and-drop sends status alone (no `applied` flag) — keep appliedAt
+      // in sync with which column the card lands in, same rule the checkbox
+      // path uses. Skip if `applied` was also passed, so a caller sending
+      // both doesn't get double-counted momentum points.
+      if (applied === undefined) {
+        const shouldHaveAppliedAt = APPLIED_STATUSES.has(explicitStatus);
+        const wasApplied = current.appliedAt !== null;
+        if (shouldHaveAppliedAt && !wasApplied) {
+          updates.appliedAt = new Date();
+          points += MOMENTUM_POINTS.applied;
+        } else if (!shouldHaveAppliedAt && wasApplied) {
+          updates.appliedAt = null;
+        }
+      }
     } else if (current.status !== "passed") {
       const finalReferralDone = updates.referralDone ?? current.referralDone;
       const finalResumeDone = updates.resumeDone ?? current.resumeDone;

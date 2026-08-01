@@ -547,7 +547,7 @@ components:
           format: date-time
         status:
           type: string
-          enum: [new, in_progress, applied, passed]
+          enum: [new, in_progress, applied, rejected, passed]
         isArchived:
           type: boolean
         archiveReason:
@@ -638,7 +638,7 @@ components:
       properties:
         status:
           type: string
-          enum: [new, in_progress, applied, passed]
+          enum: [new, in_progress, applied, rejected, passed]
         company:
           type: ["string", "null"]
         role:
@@ -684,13 +684,15 @@ components:
 
     BoardStats:
       type: object
-      required: [new, in_progress, applied, total, applicationsThisMonth]
+      required: [new, in_progress, applied, rejected, total, applicationsThisMonth]
       properties:
         new:
           type: integer
         in_progress:
           type: integer
         applied:
+          type: integer
+        rejected:
           type: integer
         total:
           type: integer
@@ -709,7 +711,7 @@ components:
           type: ["string", "null"]
         status:
           type: string
-          enum: [new, in_progress, applied, passed]
+          enum: [new, in_progress, applied, rejected, passed]
           default: new
         contactPerson:
           type: ["string", "null"]

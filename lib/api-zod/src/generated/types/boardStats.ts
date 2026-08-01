@@ -10,6 +10,7 @@ export interface BoardStats {
   new: number;
   in_progress: number;
   applied: number;
+  rejected: number;
   total: number;
   applicationsThisMonth: number;
 }
