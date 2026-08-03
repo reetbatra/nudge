@@ -1,60 +1,54 @@
-import { useState, useRef, useCallback } from "react";
+import { useState } from "react";
 import { useLocation } from "wouter";
-import { useKitContext } from "@/context/KitContext";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  useQuickCreateJob,
+  getGetSessionQueryKey,
+  getListJobsQueryKey,
+  getGetBoardStatsQueryKey,
+  getGetTodaysNudgeQueryKey,
+} from "@workspace/api-client-react";
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Briefcase, Send, UserRound, Image, X, Compass } from "lucide-react";
-import { JobTrackSelector, type JobTrack } from "@/components/JobTrack";
+import { Briefcase, Building2, Link2 } from "lucide-react";
 
 export default function Dump() {
   const [, navigate] = useLocation();
-  const { setInputPayload } = useKitContext();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const quickCreate = useQuickCreateJob();
 
-  const [rawInput, setRawInput] = useState("");
-  const [sentBy, setSentBy] = useState("");
-  const [senderContext, setSenderContext] = useState("");
-  const [imageBase64, setImageBase64] = useState<string | undefined>(undefined);
-  const [jobTrack, setJobTrack] = useState<JobTrack | undefined>(undefined);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleImageUpload = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      if (!file.type.startsWith("image/")) {
-        setRawInput("");
-        setImageBase64(undefined);
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64 = reader.result as string;
-        setImageBase64(base64);
-        setRawInput("");
-      };
-      reader.readAsDataURL(file);
-    },
-    []
-  );
-
-  const clearImage = () => {
-    setImageBase64(undefined);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
+  const [company, setCompany] = useState("");
+  const [role, setRole] = useState("");
+  const [jobUrl, setJobUrl] = useState("");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const hasContent = rawInput.trim() || imageBase64;
-    if (!hasContent) return;
-    setInputPayload({ rawInput, sentBy, senderContext, imageBase64, jobTrackOverride: jobTrack });
-    navigate("/loading");
+    if (!company.trim() || !role.trim()) return;
+
+    quickCreate.mutate(
+      { data: { company: company.trim(), role: role.trim(), jobUrl: jobUrl.trim() || null } },
+      {
+        onSuccess: (job) => {
+          queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getListJobsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetBoardStatsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetTodaysNudgeQueryKey() });
+          toast({ title: "Job added", description: "Check your Board to see it." });
+          navigate(`/job/${job.id}`);
+        },
+        onError: () => {
+          toast({ title: "Could not add job", description: "Please try again.", variant: "destructive" });
+        },
+      }
+    );
   };
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-12 md:py-24">
+    <div className="container mx-auto max-w-2xl px-4 py-12 md:py-24">
       <div className="text-center mb-8 sm:mb-12">
         <div className="mb-2">
           <span className="text-5xl sm:text-6xl md:text-8xl font-black tracking-tighter text-primary">
@@ -68,8 +62,8 @@ export default function Dump() {
           Add a job to the pipeline.
         </h1>
         <p className="text-sm sm:text-lg text-muted-foreground max-w-xl mx-auto">
-          Paste a job link or description. We'll pull the company and role, then
-          track it through referral → resume → apply.
+          Company, role, and a link if you have one. Then track it through
+          referral → resume → apply.
         </p>
       </div>
 
@@ -79,117 +73,62 @@ export default function Dump() {
             <Briefcase className="w-5 h-5 text-primary" />
             New Job
           </CardTitle>
-          <CardDescription>
-            Paste the job posting link or description below, or upload a screenshot.
-          </CardDescription>
+          <CardDescription>Fill in what you know. You can edit it later.</CardDescription>
         </CardHeader>
         <CardContent className="pt-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2">
-              <Label htmlFor="rawInput" className="text-sm font-semibold">
-                The Job Link / Description
+              <Label htmlFor="company" className="text-sm font-semibold flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-muted-foreground" />
+                Company
               </Label>
-              {!imageBase64 ? (
-                <Textarea
-                  id="rawInput"
-                  placeholder="Paste a URL or raw message text here..."
-                  className="min-h-[150px] font-mono text-sm bg-white"
-                  value={rawInput}
-                  onChange={(e) => setRawInput(e.target.value)}
-                  required={!imageBase64}
-                />
-              ) : (
-                <div className="relative rounded-lg overflow-hidden border border-border bg-white">
-                  <img
-                    src={imageBase64}
-                    alt="Uploaded screenshot"
-                    className="max-h-[300px] w-full object-contain"
-                  />
-                  <button
-                    type="button"
-                    onClick={clearImage}
-                    className="absolute top-2 right-2 bg-black/60 text-white rounded-full p-1 hover:bg-black/80 transition-colors"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              )}
-              {!imageBase64 && (
-                <div className="flex items-center gap-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handleImageUpload}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="gap-2"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
-                    <Image className="w-4 h-4" />
-                    Or upload a screenshot
-                  </Button>
-                  <span className="text-xs text-muted-foreground">
-                    A job board listing, LinkedIn post, even a photo of your screen
-                  </span>
-                </div>
-              )}
+              <Input
+                id="company"
+                placeholder="e.g. Dodo Payments"
+                className="bg-white"
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+                required
+                autoFocus
+              />
             </div>
 
             <div className="space-y-2">
-              <Label className="text-sm font-semibold flex items-center gap-2">
-                <Compass className="w-4 h-4 text-muted-foreground" />
-                What kind of role? (Optional — we'll guess if you skip this)
+              <Label htmlFor="role" className="text-sm font-semibold flex items-center gap-2">
+                <Briefcase className="w-4 h-4 text-muted-foreground" />
+                Role
               </Label>
-              <JobTrackSelector value={jobTrack} onChange={setJobTrack} />
+              <Input
+                id="role"
+                placeholder="e.g. Developer Relations Engineer"
+                className="bg-white"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+                required
+              />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-2">
-                <Label
-                  htmlFor="sentBy"
-                  className="text-sm font-semibold flex items-center gap-2"
-                >
-                  <UserRound className="w-4 h-4 text-muted-foreground" />
-                  Forwarded by (Optional)
-                </Label>
-                <Input
-                  id="sentBy"
-                  placeholder="e.g. Harkirat, if a friend sent this"
-                  className="bg-white"
-                  value={sentBy}
-                  onChange={(e) => setSentBy(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label
-                  htmlFor="senderContext"
-                  className="text-sm font-semibold flex items-center gap-2"
-                >
-                  <Send className="w-4 h-4 text-muted-foreground" />
-                  What did they say? (Optional)
-                </Label>
-                <Input
-                  id="senderContext"
-                  placeholder="e.g. 'Thought you'd be perfect'"
-                  className="bg-white"
-                  value={senderContext}
-                  onChange={(e) => setSenderContext(e.target.value)}
-                />
-              </div>
+            <div className="space-y-2">
+              <Label htmlFor="jobUrl" className="text-sm font-semibold flex items-center gap-2">
+                <Link2 className="w-4 h-4 text-muted-foreground" />
+                Link to job post (Optional)
+              </Label>
+              <Input
+                id="jobUrl"
+                type="url"
+                placeholder="https://..."
+                className="bg-white"
+                value={jobUrl}
+                onChange={(e) => setJobUrl(e.target.value)}
+              />
             </div>
-
 
             <Button
               type="submit"
               className="w-full h-12 text-lg font-serif italic tracking-wide mt-4"
-              disabled={!rawInput.trim() && !imageBase64}
+              disabled={!company.trim() || !role.trim() || quickCreate.isPending}
             >
-              Add to Pipeline
+              {quickCreate.isPending ? "Adding..." : "Add to Pipeline"}
             </Button>
           </form>
         </CardContent>

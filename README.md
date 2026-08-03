@@ -1,6 +1,6 @@
 # Nudge
 
-A personal job-application tracker for people who struggle to act on opportunities. Drop in a job link or screenshot and Nudge tracks it through three steps — get a referral, tailor your resume, apply — so you always know what's left to do and what's still pending. A daily push notification nudges you back to whatever needs action today, so nothing quietly dies in a forgotten tab.
+A personal job-application tracker for people who struggle to act on opportunities. Add a job with the company, role, and a link, and Nudge tracks it through three steps — get a referral, tailor your resume, apply — so you always know what's left to do and what's still pending. A daily push notification nudges you back to whatever needs action today, so nothing quietly dies in a forgotten tab.
 
 This is a single-user tool locked behind a passphrase (`NUDGE_ACCESS_KEY`) — it's not built for signups.
 
@@ -10,7 +10,7 @@ This is a single-user tool locked behind a passphrase (`NUDGE_ACCESS_KEY`) — i
 
 ## What it does
 
-1. **Add** — paste a job URL, screenshot, or raw text; AI pulls out the company, role, and track
+1. **Add** — enter the company, role, and (optionally) a link to the posting
 2. **Work the pipeline** — three independent steps per job: get a referral, tailor your resume, apply
 3. **Track** — a Kanban board (To Apply → In Progress → Applied) keeps every opportunity in view
 4. **Today** — one prioritized nudge per day so you always know what to work on next
@@ -23,7 +23,6 @@ This is a single-user tool locked behind a passphrase (`NUDGE_ACCESS_KEY`) — i
 | Frontend | React 19 + Vite 7 + Tailwind CSS v4 |
 | Backend | Express 5 (Node.js 20) |
 | Database | PostgreSQL via [Neon](https://neon.tech) + Drizzle ORM |
-| AI | Bynara / Anthropic Claude / OpenAI (OpenAI-compatible SDK) |
 | Notifications | Web Push (VAPID) for the daily nudge |
 | Deployment | Vercel (frontend static + API serverless + cron) |
 
@@ -54,7 +53,6 @@ pnpm --filter @workspace/nudge run dev
 | `PORT` | API server port (default `5000`) |
 | `BASE_PATH` | Vite base URL (default `/`) |
 | `DATABASE_URL` | Neon Postgres connection string |
-| `BYNARA_API_KEY` / `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` | AI provider key — checked in that order, first one set wins |
 | `NUDGE_ACCESS_KEY` | Passphrase gating the whole app. Unset means anyone with the URL can use it — set this before deploying anywhere public |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web Push credentials for the daily nudge notification |
 | `CRON_SECRET` | Shared secret Vercel Cron sends as `Authorization: Bearer` — required for `/api/cron/daily-nudge` to run |

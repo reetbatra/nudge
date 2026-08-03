@@ -87,63 +87,6 @@ export interface Job {
   snoozedUntil?: string | null;
 }
 
-export interface UrlFetchInput {
-  url: string;
-}
-
-export interface UrlFetchResult {
-  content: string;
-  isUrl: boolean;
-  /** @nullable */
-  resolvedUrl?: string | null;
-}
-
-export interface ParseInput {
-  content: string;
-  /** @nullable */
-  sentBy?: string | null;
-  /** @nullable */
-  senderContext?: string | null;
-}
-
-export interface ParseImageInput {
-  /** Base64 data URL of the screenshot image */
-  imageBase64: string;
-  /** @nullable */
-  sentBy?: string | null;
-  /** @nullable */
-  senderContext?: string | null;
-}
-
-export type ParsedJobJobTrack = typeof ParsedJobJobTrack[keyof typeof ParsedJobJobTrack];
-
-
-export const ParsedJobJobTrack = {
-  devrel: 'devrel',
-  fde: 'fde',
-  product: 'product',
-  other: 'other',
-} as const;
-
-export interface ParsedJob {
-  company: string;
-  role: string;
-  /** @nullable */
-  contactPerson?: string | null;
-  jobTrack?: ParsedJobJobTrack;
-}
-
-export interface CreateJobInput {
-  rawInput: string;
-  /** @nullable */
-  jobUrl?: string | null;
-  /** @nullable */
-  sentBy?: string | null;
-  /** @nullable */
-  senderContext?: string | null;
-  parsed?: ParsedJob;
-}
-
 export type JobUpdateStatus = typeof JobUpdateStatus[keyof typeof JobUpdateStatus];
 
 

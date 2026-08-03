@@ -47,16 +47,20 @@ want this."
   forwarded by a friend; it doesn't fit self-sourced job-hunting, and generated content
   the user didn't ask for. The app is a tracker, not a writer: each job has three
   independent steps — `referralDone`, `resumeDone`, `appliedAt` — the user marks done
-  themselves. AI is used only for `POST /jobs/create` parsing (extracting company/role/
-  track from a pasted link or text), never for writing content on the user's behalf.
-  Don't re-add generated-content fields without being asked.
+  themselves. Don't re-add generated-content fields without being asked.
+- **No AI parsing anywhere in the app (removed 2026-08-03).** Adding a job used to paste
+  a link/text/screenshot through a third-party AI router (Bynara) to auto-extract
+  company/role/track. That router silently ran out of credits and broke job creation
+  entirely with an unhelpful error — a fragile dependency for the app's core action. Add
+  Job is now a plain manual form (company, role, optional link) via `POST
+  /jobs/quick-create`. Don't re-add AI-based parsing/inference to the add-job flow.
 
 ## Architecture pointers
 
-See `README.md` for stack, local dev, and env vars. Full flow: Dump → Loading (AI parses
-company/role/track) → JobDetail (`/job/:id`, 3-step referral/resume/apply checklist) →
-Board (Kanban by step completion) / Today (single daily nudge on the next incomplete
-step) → push notification brings the user back the next day.
+See `README.md` for stack, local dev, and env vars. Full flow: Dump (manual form: company/
+role/link) → JobDetail (`/job/:id`, 3-step referral/resume/apply checklist) → Board
+(Kanban by step completion) / Today (single daily nudge on the next incomplete step) →
+push notification brings the user back the next day.
 
 ## Tooling
 

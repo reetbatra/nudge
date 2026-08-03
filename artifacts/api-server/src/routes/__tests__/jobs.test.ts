@@ -1,18 +1,9 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import request from "supertest";
 
-const mockOpenAICreate = vi.hoisted(() => vi.fn());
 const mockDbSelect = vi.hoisted(() => vi.fn());
 const mockDbInsert = vi.hoisted(() => vi.fn());
 const mockDbUpdate = vi.hoisted(() => vi.fn());
-
-vi.mock("openai", () => {
-  class MockOpenAI {
-    chat = { completions: { create: mockOpenAICreate } };
-    constructor(_opts: unknown) {}
-  }
-  return { default: MockOpenAI };
-});
 
 vi.mock("@workspace/db", () => ({
   db: {
@@ -109,36 +100,22 @@ function makeInsertChain(returning: unknown[]) {
   };
 }
 
-function aiTextResponse(content: string) {
-  return { choices: [{ message: { content } }] };
-}
-
-describe("POST /api/jobs/create — valid flow", () => {
+describe("POST /api/jobs/quick-create — manual add flow", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env["ANTHROPIC_API_KEY"] = "valid-test-key";
   });
 
-  afterEach(() => {
-    delete process.env["ANTHROPIC_API_KEY"];
-  });
-
-  it("uses preParsed metadata without calling the AI, saves job, and returns it as JSON", async () => {
+  it("creates a job from company + role + optional link, no AI involved", async () => {
     const session = makeSession();
-    const job = makeJob();
+    const job = makeJob({ company: "Dodo Payments", role: "Senior DevRel", jobUrl: "https://dodopayments.com/careers/1" });
     mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
     mockDbUpdate.mockReturnValue(makeUpdateChain([session]));
     mockDbInsert.mockReturnValue(makeInsertChain([job]));
 
     const res = await request(app)
-      .post("/api/jobs/create")
+      .post("/api/jobs/quick-create")
       .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({
-        rawInput: "https://linkedin.com/jobs/view/senior-devrel-dodo-payments",
-        sentBy: "Harkirat",
-        senderContext: "thought you'd be perfect",
-        parsed: { company: "Dodo Payments", role: "Senior DevRel", contactPerson: null, jobTrack: "devrel" },
-      });
+      .send({ company: "Dodo Payments", role: "Senior DevRel", jobUrl: "https://dodopayments.com/careers/1" });
 
     expect(res.status).toBe(200);
     expect(res.body.id).toBe("job-abc-123");
@@ -147,69 +124,49 @@ describe("POST /api/jobs/create — valid flow", () => {
     expect(res.body.referralDone).toBe(false);
     expect(res.body.resumeDone).toBe(false);
     expect(res.body.appliedAt).toBe(null);
-    expect(mockOpenAICreate).not.toHaveBeenCalled();
   });
 
-  it("parses raw content via AI when no preParsed metadata is given", async () => {
+  it("creates a job with no link when jobUrl is omitted", async () => {
     const session = makeSession();
-    const job = makeJob({ company: "Stripe", role: "Software Engineer" });
+    const job = makeJob({ company: "Stripe", role: "Software Engineer", jobUrl: null });
     mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
     mockDbUpdate.mockReturnValue(makeUpdateChain([session]));
     mockDbInsert.mockReturnValue(makeInsertChain([job]));
 
-    mockOpenAICreate.mockResolvedValue(
-      aiTextResponse(JSON.stringify({ company: "Stripe", role: "Software Engineer", contactPerson: null, jobTrack: "other" }))
-    );
-
     const res = await request(app)
-      .post("/api/jobs/create")
+      .post("/api/jobs/quick-create")
       .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({ rawInput: "Software Engineer role at Stripe, apply here: https://stripe.com/jobs/123" });
+      .send({ company: "Stripe", role: "Software Engineer" });
 
     expect(res.status).toBe(200);
     expect(res.body.company).toBe("Stripe");
-    expect(mockOpenAICreate).toHaveBeenCalledTimes(1);
+    expect(res.body.jobUrl).toBe(null);
   });
 
-  it("returns 400 when rawInput is missing or empty", async () => {
+  it("returns 400 when company is missing", async () => {
     const session = makeSession();
     mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
 
     const res = await request(app)
-      .post("/api/jobs/create")
+      .post("/api/jobs/quick-create")
       .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({});
+      .send({ role: "Software Engineer" });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/rawInput is required/i);
+    expect(res.body.error).toMatch(/company and role are required/i);
   });
 
-  it("returns 500 with a clear error message when no API key is configured", async () => {
-    delete process.env["ANTHROPIC_API_KEY"];
+  it("returns 400 when role is missing", async () => {
     const session = makeSession();
     mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
 
     const res = await request(app)
-      .post("/api/jobs/create")
+      .post("/api/jobs/quick-create")
       .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({ rawInput: "Some job posting text" });
+      .send({ company: "Stripe" });
 
-    expect(res.status).toBe(500);
-    expect(res.body.error).toMatch(/No AI API key configured/i);
-  });
-
-  it("returns 422 when AI cannot identify a company or role", async () => {
-    const session = makeSession();
-    mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
-    mockOpenAICreate.mockResolvedValue(aiTextResponse("not valid json at all"));
-
-    const res = await request(app)
-      .post("/api/jobs/create")
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({ rawInput: "totally ambiguous text with no company or role" });
-
-    expect(res.status).toBe(422);
-    expect(res.body.error).toMatch(/could not parse/i);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/company and role are required/i);
   });
 });
 

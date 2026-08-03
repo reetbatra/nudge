@@ -4,12 +4,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAcknowledgeVisit } from "@workspace/api-client-react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { KitProvider } from "@/context/KitContext";
 import { Header } from "@/components/layout/Header";
 import { AccessGate } from "@/components/AccessGate";
 
 import Dump from "@/pages/Dump";
-import Loading from "@/pages/Loading";
 import JobDetail from "@/pages/JobDetail";
 import Board from "@/pages/Board";
 import Today from "@/pages/Today";
@@ -37,7 +35,6 @@ function Router() {
         <Switch>
           <Route path="/" component={Today} />
           <Route path="/dump" component={Dump} />
-          <Route path="/loading" component={Loading} />
           <Route path="/job/:id" component={JobDetail} />
           <Route path="/board" component={Board} />
           <Route component={NotFound} />
@@ -56,9 +53,7 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <AccessGate>
-            <KitProvider>
-              <Router />
-            </KitProvider>
+            <Router />
           </AccessGate>
         </TooltipProvider>
         <Toaster />
