@@ -1,7 +1,8 @@
 # Nudge
 
 A single-user personal tool, not a SaaS product. Built for one person (Reet) to survive
-job search with ADHD. Locked behind `NUDGE_ACCESS_KEY`, not built for signups.
+job search with ADHD. Not built for signups. There is no login gate — the deployed URL
+is open to anyone who has it (access-key gate removed 2026-08-05, see below).
 
 ## Mission
 
@@ -54,6 +55,13 @@ want this."
   entirely with an unhelpful error — a fragile dependency for the app's core action. Add
   Job is now a plain manual form (company, role, optional link) via `POST
   /jobs/quick-create`. Don't re-add AI-based parsing/inference to the add-job flow.
+- **No login/access-key gate (removed 2026-08-05).** The app used to require
+  `NUDGE_ACCESS_KEY` — a passphrase cookie checked by `requireAccessKey` middleware and an
+  `AccessGate` component wrapping the whole SPA — before anything loaded. Reet asked for it
+  to be removed after repeated trouble unlocking it. The deployed URL is now open to
+  anyone who has it; there is no auth layer at all. Don't re-add a login/passphrase gate
+  without being asked — if usage/abuse ever becomes a real problem, that's a rate-limiting
+  problem, not an auth problem (see the no-paywall guardrail above).
 
 ## Architecture pointers
 

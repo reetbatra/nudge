@@ -2,7 +2,7 @@
 
 A personal job-application tracker for people who struggle to act on opportunities. Add a job with the company, role, and a link, and Nudge tracks it through three steps — get a referral, tailor your resume, apply — so you always know what's left to do and what's still pending. A daily push notification nudges you back to whatever needs action today, so nothing quietly dies in a forgotten tab.
 
-This is a single-user tool locked behind a passphrase (`NUDGE_ACCESS_KEY`) — it's not built for signups.
+This is a single-user tool — it's not built for signups. There's no login: the deployed URL is open to anyone who has it.
 
 **Live at [nudge.reetbatra.com](https://nudge.reetbatra.com)**
 
@@ -53,7 +53,6 @@ pnpm --filter @workspace/nudge run dev
 | `PORT` | API server port (default `5000`) |
 | `BASE_PATH` | Vite base URL (default `/`) |
 | `DATABASE_URL` | Neon Postgres connection string |
-| `NUDGE_ACCESS_KEY` | Passphrase gating the whole app. Unset means anyone with the URL can use it — set this before deploying anywhere public |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web Push credentials for the daily nudge notification |
 | `CRON_SECRET` | Shared secret Vercel Cron sends as `Authorization: Bearer` — required for `/api/cron/daily-nudge` to run |
 | `NUDGE_SESSION_ID` | Optional — pins the daily nudge to one browser session's jobs instead of all non-demo jobs |

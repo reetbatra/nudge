@@ -5,7 +5,6 @@ import { useAcknowledgeVisit } from "@workspace/api-client-react";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Header } from "@/components/layout/Header";
-import { AccessGate } from "@/components/AccessGate";
 
 import Dump from "@/pages/Dump";
 import JobDetail from "@/pages/JobDetail";
@@ -52,9 +51,7 @@ function App() {
     <WouterRouter base={basePath}>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <AccessGate>
-            <Router />
-          </AccessGate>
+          <Router />
         </TooltipProvider>
         <Toaster />
       </QueryClientProvider>
