@@ -45,7 +45,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import {
-  Building2,
+  BriefcaseBusiness,
   Send,
   Plus,
   X,
@@ -104,13 +104,13 @@ function JobCardContent({ job }: { job: Job }) {
           </div>
           <GripVertical className="w-3.5 h-3.5 text-muted-foreground/50 shrink-0" />
         </div>
-        <CardTitle className="text-base font-serif leading-tight">{job.role}</CardTitle>
+        <CardTitle className="text-base font-serif leading-tight">{job.company}</CardTitle>
       </CardHeader>
       <CardContent className="p-4 pt-0">
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="flex items-center text-sm text-muted-foreground">
-            <Building2 className="w-3.5 h-3.5 mr-1.5 shrink-0" />
-            {job.company}
+            <BriefcaseBusiness className="w-3.5 h-3.5 mr-1.5 shrink-0" />
+            {job.role}
           </div>
           <JobTrackBadge track={job.jobTrack} />
         </div>
