@@ -177,7 +177,7 @@ paths:
     post:
       operationId: quickCreateJob
       tags: [jobs]
-      summary: Quick-create a minimal job card from the board
+      summary: Add a job from a link or manual details
       requestBody:
         required: true
         content:
@@ -531,14 +531,16 @@ components:
 
     QuickCreateInput:
       type: object
-      required: [company, role]
       properties:
         company:
           type: string
+          description: Required with role when no jobUrl is supplied
         role:
           type: string
+          description: Required with company when no jobUrl is supplied
         jobUrl:
           type: ["string", "null"]
+          description: A job link is sufficient on its own
         status:
           type: string
           enum: [new, in_progress, applied, rejected, passed]

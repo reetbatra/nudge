@@ -2,7 +2,7 @@
 
 A personal job-application tracker for people who struggle to act on opportunities. Add a job with the company, role, and a link, and Nudge tracks it through three steps — get a referral, tailor your resume, apply — so you always know what's left to do and what's still pending. A daily push notification nudges you back to whatever needs action today, so nothing quietly dies in a forgotten tab.
 
-This is a single-user tool — it's not built for signups. There's no login: the deployed URL is open to anyone who has it.
+This is one shared job-search workspace — it's not built for signups. There's no login: anyone with the deployed URL sees and updates the same progress.
 
 **Live at [nudge.reetbatra.com](https://nudge.reetbatra.com)**
 
@@ -10,7 +10,7 @@ This is a single-user tool — it's not built for signups. There's no login: the
 
 ## What it does
 
-1. **Add** — enter the company, role, and (optionally) a link to the posting
+1. **Add** — paste a job link on its own, or enter the company and role manually
 2. **Work the pipeline** — three independent steps per job: get a referral, tailor your resume, apply
 3. **Track** — a Kanban board (To Apply → In Progress → Applied) keeps every opportunity in view
 4. **Today** — one prioritized nudge per day so you always know what to work on next

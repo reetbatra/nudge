@@ -1,38 +1,27 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { randomUUID } from "crypto";
 import { db } from "@workspace/db";
 import { sessionsTable } from "@workspace/db/schema";
 import { eq } from "drizzle-orm";
 
 const router: IRouter = Router();
+export const SHARED_SESSION_ID = "nudge-shared-workspace-001";
 
-async function getOrCreateSession(req: Request, res: Response) {
-  let sessionId = req.cookies?.["nudge_session"] as string | undefined;
+async function getOrCreateSession(_req: Request, _res: Response) {
+  const existing = await db
+    .select()
+    .from(sessionsTable)
+    .where(eq(sessionsTable.id, SHARED_SESSION_ID))
+    .limit(1);
 
-  if (sessionId) {
-    const existing = await db
-      .select()
-      .from(sessionsTable)
-      .where(eq(sessionsTable.id, sessionId))
-      .limit(1);
-    if (existing.length > 0) {
-      return existing[0];
-    }
-  }
+  if (existing.length > 0) return existing[0];
 
-  sessionId = randomUUID();
-
+  // Every visitor intentionally works in this one shared workspace. There is
+  // no cookie-scoped data partition, so updates are immediately visible on
+  // every device using Nudge.
   const [session] = await db
     .insert(sessionsTable)
-    .values({ id: sessionId })
+    .values({ id: SHARED_SESSION_ID })
     .returning();
-
-  res.cookie("nudge_session", sessionId, {
-    httpOnly: true,
-    sameSite: "none",
-    secure: true,
-    maxAge: 1000 * 60 * 60 * 24 * 365 * 5,
-  });
 
   return session;
 }

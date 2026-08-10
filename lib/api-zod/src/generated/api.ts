@@ -185,14 +185,14 @@ export const ArchiveSearchResponse = zod.object({
 
 
 /**
- * @summary Quick-create a minimal job card from the board
+ * @summary Add a job from a link or manual details
  */
 export const quickCreateJobBodyStatusDefault = `new`;
 
 export const QuickCreateJobBody = zod.object({
-  "company": zod.string(),
-  "role": zod.string(),
-  "jobUrl": zod.string().nullish(),
+  "company": zod.string().optional().describe('Required with role when no jobUrl is supplied'),
+  "role": zod.string().optional().describe('Required with company when no jobUrl is supplied'),
+  "jobUrl": zod.string().nullish().describe('A job link is sufficient on its own'),
   "status": zod.enum(['new', 'in_progress', 'applied', 'rejected', 'passed']).default(quickCreateJobBodyStatusDefault),
   "contactPerson": zod.string().nullish(),
   "sentBy": zod.string().nullish(),

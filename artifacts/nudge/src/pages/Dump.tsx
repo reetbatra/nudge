@@ -27,10 +27,18 @@ export default function Dump() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!company.trim() || !role.trim()) return;
+    const hasLink = Boolean(jobUrl.trim());
+    const hasManualDetails = Boolean(company.trim() && role.trim());
+    if (!hasLink && !hasManualDetails) return;
 
     quickCreate.mutate(
-      { data: { company: company.trim(), role: role.trim(), jobUrl: jobUrl.trim() || null } },
+      {
+        data: {
+          company: company.trim() || undefined,
+          role: role.trim() || undefined,
+          jobUrl: jobUrl.trim() || null,
+        },
+      },
       {
         onSuccess: (job) => {
           queryClient.invalidateQueries({ queryKey: getGetSessionQueryKey() });
@@ -62,8 +70,8 @@ export default function Dump() {
           Add a job to the pipeline.
         </h1>
         <p className="text-sm sm:text-lg text-muted-foreground max-w-xl mx-auto">
-          Company, role, and a link if you have one. Then track it through
-          referral → resume → apply.
+          Paste a job link, or add the company and role. Fill in anything else
+          later, then track it through referral → resume → apply.
         </p>
       </div>
 
@@ -73,14 +81,14 @@ export default function Dump() {
             <Briefcase className="w-5 h-5 text-primary" />
             New Job
           </CardTitle>
-          <CardDescription>Fill in what you know. You can edit it later.</CardDescription>
+          <CardDescription>A link on its own is enough. You can edit every detail later.</CardDescription>
         </CardHeader>
         <CardContent className="pt-6">
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2">
               <Label htmlFor="company" className="text-sm font-semibold flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-muted-foreground" />
-                Company
+                Company (Optional)
               </Label>
               <Input
                 id="company"
@@ -88,7 +96,6 @@ export default function Dump() {
                 className="bg-white"
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
-                required
                 autoFocus
               />
             </div>
@@ -96,7 +103,7 @@ export default function Dump() {
             <div className="space-y-2">
               <Label htmlFor="role" className="text-sm font-semibold flex items-center gap-2">
                 <Briefcase className="w-4 h-4 text-muted-foreground" />
-                Role
+                Role (Optional)
               </Label>
               <Input
                 id="role"
@@ -104,14 +111,13 @@ export default function Dump() {
                 className="bg-white"
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                required
               />
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="jobUrl" className="text-sm font-semibold flex items-center gap-2">
                 <Link2 className="w-4 h-4 text-muted-foreground" />
-                Link to job post (Optional)
+                Link to job post
               </Label>
               <Input
                 id="jobUrl"
@@ -126,7 +132,7 @@ export default function Dump() {
             <Button
               type="submit"
               className="w-full h-12 text-lg font-serif italic tracking-wide mt-4"
-              disabled={!company.trim() || !role.trim() || quickCreate.isPending}
+              disabled={(!jobUrl.trim() && (!company.trim() || !role.trim())) || quickCreate.isPending}
             >
               {quickCreate.isPending ? "Adding..." : "Add to Pipeline"}
             </Button>

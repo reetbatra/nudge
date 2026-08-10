@@ -9,9 +9,14 @@ import type { QuickCreateInputJobTrack } from './quickCreateInputJobTrack';
 import type { QuickCreateInputStatus } from './quickCreateInputStatus';
 
 export interface QuickCreateInput {
-  company: string;
-  role: string;
-  /** @nullable */
+  /** Required with role when no jobUrl is supplied */
+  company?: string;
+  /** Required with company when no jobUrl is supplied */
+  role?: string;
+  /**
+     * A job link is sufficient on its own
+     * @nullable
+     */
   jobUrl?: string | null;
   status?: QuickCreateInputStatus;
   /** @nullable */

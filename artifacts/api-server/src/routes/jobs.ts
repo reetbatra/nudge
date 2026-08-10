@@ -24,6 +24,17 @@ function normalizeStatus(value: unknown): JobStatusValue | null {
   return (JOB_STATUSES as readonly string[]).includes(value as string) ? (value as JobStatusValue) : null;
 }
 
+function parseJobUrl(value: unknown): string | null | "invalid" {
+  if (typeof value !== "string" || !value.trim()) return null;
+
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : "invalid";
+  } catch {
+    return "invalid";
+  }
+}
+
 // Statuses that represent "you applied" — appliedAt gets stamped on entry
 // (if not already set) and cleared on exit, whichever of these two it is.
 const APPLIED_STATUSES = new Set<JobStatusValue>(["applied", "rejected"]);
@@ -85,8 +96,17 @@ router.post("/jobs/quick-create", async (req: Request, res: Response) => {
       jobTrack?: string;
     };
 
-    if (!company?.trim() || !role?.trim()) {
-      res.status(400).json({ error: "Company and role are required" });
+    const normalizedCompany = company?.trim() || "";
+    const normalizedRole = role?.trim() || "";
+    const normalizedJobUrl = parseJobUrl(jobUrl);
+
+    if (normalizedJobUrl === "invalid") {
+      res.status(400).json({ error: "Enter a valid http(s) job link" });
+      return;
+    }
+
+    if (!normalizedJobUrl && (!normalizedCompany || !normalizedRole)) {
+      res.status(400).json({ error: "Add a job link, or both company and role" });
       return;
     }
 
@@ -100,9 +120,9 @@ router.post("/jobs/quick-create", async (req: Request, res: Response) => {
       .values({
         id: randomUUID(),
         sessionId: session.id,
-        company: company.trim(),
-        role: role.trim(),
-        jobUrl: jobUrl?.trim() || null,
+        company: normalizedCompany || "Company to confirm",
+        role: normalizedRole || "Role to confirm",
+        jobUrl: normalizedJobUrl,
         contactPerson: contactPerson?.trim() || null,
         sentBy: sentBy?.trim() || null,
         followUpDate,

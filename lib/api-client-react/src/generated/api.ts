@@ -733,7 +733,7 @@ export const getQuickCreateJobUrl = () => {
 }
 
 /**
- * @summary Quick-create a minimal job card from the board
+ * @summary Add a job from a link or manual details
  */
 export const quickCreateJob = async (quickCreateInput: QuickCreateInput, options?: RequestInit): Promise<Job> => {
 
@@ -781,7 +781,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type QuickCreateJobMutationError = ErrorType<ApiError>
 
     /**
- * @summary Quick-create a minimal job card from the board
+ * @summary Add a job from a link or manual details
  */
 export const useQuickCreateJob = <TError = ErrorType<ApiError>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof quickCreateJob>>, TError,{data: BodyType<QuickCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}

@@ -30,10 +30,10 @@ vi.mock("drizzle-orm", () => ({
 
 import app from "../../app";
 
-const MOCK_SESSION_ID = "test-session-001";
+const SHARED_SESSION_ID = "nudge-shared-workspace-001";
 
 const makeSession = (overrides: Partial<{ userEmail: string | null }> = {}) => ({
-  id: MOCK_SESSION_ID,
+  id: SHARED_SESSION_ID,
   userEmail: null,
   createdAt: new Date(),
   updatedAt: new Date(),
@@ -42,7 +42,7 @@ const makeSession = (overrides: Partial<{ userEmail: string | null }> = {}) => (
 
 const makeJob = (overrides: Partial<Record<string, unknown>> = {}) => ({
   id: "job-abc-123",
-  sessionId: MOCK_SESSION_ID,
+  sessionId: SHARED_SESSION_ID,
   createdAt: new Date(),
   rawInput: "https://linkedin.com/jobs/view/senior-devrel-dodo-payments",
   sentBy: "Harkirat",
@@ -100,6 +100,28 @@ function makeInsertChain(returning: unknown[]) {
   };
 }
 
+describe("shared workspace", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns the same workspace regardless of the visitor cookie", async () => {
+    const session = makeSession();
+    mockDbSelect.mockReturnValue(makeSelectChain([[session], [session]]));
+
+    const [first, second] = await Promise.all([
+      request(app).get("/api/session").set("Cookie", "nudge_session=browser-one"),
+      request(app).get("/api/session").set("Cookie", "nudge_session=browser-two"),
+    ]);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(first.body.sessionId).toBe(SHARED_SESSION_ID);
+    expect(second.body.sessionId).toBe(SHARED_SESSION_ID);
+    expect(first.headers["set-cookie"]).toBeUndefined();
+  });
+});
+
 describe("POST /api/jobs/quick-create — manual add flow", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -114,7 +136,7 @@ describe("POST /api/jobs/quick-create — manual add flow", () => {
 
     const res = await request(app)
       .post("/api/jobs/quick-create")
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .set("Cookie", "nudge_session=test-session-001")
       .send({ company: "Dodo Payments", role: "Senior DevRel", jobUrl: "https://dodopayments.com/careers/1" });
 
     expect(res.status).toBe(200);
@@ -135,7 +157,7 @@ describe("POST /api/jobs/quick-create — manual add flow", () => {
 
     const res = await request(app)
       .post("/api/jobs/quick-create")
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .set("Cookie", "nudge_session=test-session-001")
       .send({ company: "Stripe", role: "Software Engineer" });
 
     expect(res.status).toBe(200);
@@ -143,30 +165,38 @@ describe("POST /api/jobs/quick-create — manual add flow", () => {
     expect(res.body.jobUrl).toBe(null);
   });
 
-  it("returns 400 when company is missing", async () => {
+  it("creates an editable placeholder job from a link alone", async () => {
     const session = makeSession();
+    const job = makeJob({ company: "Company to confirm", role: "Role to confirm", jobUrl: "https://jobs.example.com/123" });
     mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
+    mockDbUpdate.mockReturnValue(makeUpdateChain([session]));
+    const insertChain = makeInsertChain([job]);
+    mockDbInsert.mockReturnValue(insertChain);
 
     const res = await request(app)
       .post("/api/jobs/quick-create")
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
-      .send({ role: "Software Engineer" });
+      .set("Cookie", "nudge_session=test-session-001")
+      .send({ jobUrl: "https://jobs.example.com/123" });
 
-    expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/company and role are required/i);
+    expect(res.status).toBe(200);
+    expect(insertChain.values).toHaveBeenCalledWith(expect.objectContaining({
+      company: "Company to confirm",
+      role: "Role to confirm",
+      jobUrl: "https://jobs.example.com/123",
+    }));
   });
 
-  it("returns 400 when role is missing", async () => {
+  it("returns 400 when neither a link nor complete manual details are supplied", async () => {
     const session = makeSession();
     mockDbSelect.mockReturnValue(makeSelectChain([[session]]));
 
     const res = await request(app)
       .post("/api/jobs/quick-create")
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .set("Cookie", "nudge_session=test-session-001")
       .send({ company: "Stripe" });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/company and role are required/i);
+    expect(res.body.error).toMatch(/job link, or both company and role/i);
   });
 });
 
@@ -186,7 +216,7 @@ describe("PATCH /api/jobs/:id — pipeline step updates", () => {
 
     const res = await request(app)
       .patch(`/api/jobs/${existingJob.id}`)
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .set("Cookie", "nudge_session=test-session-001")
       .send({ referralDone: true });
 
     expect(res.status).toBe(200);
@@ -208,7 +238,7 @@ describe("PATCH /api/jobs/:id — pipeline step updates", () => {
 
     const res = await request(app)
       .patch(`/api/jobs/${existingJob.id}`)
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .set("Cookie", "nudge_session=test-session-001")
       .send({ applied: true });
 
     expect(res.status).toBe(200);
@@ -231,7 +261,7 @@ describe("PATCH /api/jobs/:id — pipeline step updates", () => {
 
     const res = await request(app)
       .patch(`/api/jobs/${existingJob.id}`)
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .set("Cookie", "nudge_session=test-session-001")
       .send({ applied: false });
 
     expect(res.status).toBe(200);
@@ -251,7 +281,7 @@ describe("PATCH /api/jobs/:id — pipeline step updates", () => {
 
     const res = await request(app)
       .patch(`/api/jobs/${existingJob.id}`)
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .set("Cookie", "nudge_session=test-session-001")
       .send({ status: "passed" });
 
     expect(res.status).toBe(200);
@@ -272,7 +302,7 @@ describe("PATCH /api/jobs/:id — pipeline step updates", () => {
 
     const res = await request(app)
       .patch(`/api/jobs/${existingJob.id}`)
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .set("Cookie", "nudge_session=test-session-001")
       .send({ status: "rejected" });
 
     expect(res.status).toBe(200);
@@ -293,7 +323,7 @@ describe("PATCH /api/jobs/:id — pipeline step updates", () => {
 
     const res = await request(app)
       .patch(`/api/jobs/${existingJob.id}`)
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .set("Cookie", "nudge_session=test-session-001")
       .send({ status: "in_progress" });
 
     expect(res.status).toBe(200);
@@ -308,7 +338,7 @@ describe("PATCH /api/jobs/:id — pipeline step updates", () => {
 
     const res = await request(app)
       .patch("/api/jobs/nonexistent-job-id")
-      .set("Cookie", `nudge_session=${MOCK_SESSION_ID}`)
+      .set("Cookie", "nudge_session=test-session-001")
       .send({ applied: true });
 
     expect(res.status).toBe(404);
